@@ -183,6 +183,7 @@ describe("POST /api/users", () => {
         }),
       })
     );
+    expect(createKeycloakUserMock).toHaveBeenCalledWith(expect.objectContaining({ mfaRequired: true }));
     const data = await res.json();
     expect(data.tempPassword).toBe("temp-pw-123");
   });
@@ -208,6 +209,7 @@ describe("POST /api/users", () => {
         }),
       })
     );
+    expect(createKeycloakUserMock).toHaveBeenCalledWith(expect.objectContaining({ mfaRequired: false }));
     expect(logAuditMock).toHaveBeenCalledWith(
       expect.objectContaining({
         actorId: "admin-1",

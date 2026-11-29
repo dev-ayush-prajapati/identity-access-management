@@ -19,6 +19,11 @@ function requireEnv(name: string, value: string | undefined): string {
   return value;
 }
 
+// Realm role (keycloak/realm-export.json) that the browser-mfa login flow reads
+// to require TOTP. Given to Admin and SuperAdmin accounts; Keycloak knows
+// nothing about the portal's user types.
+export const MFA_REQUIRED_ROLE = "mfa-required";
+
 export function generateTempPassword(): string {
   return crypto.randomBytes(9).toString("base64url");
 }
@@ -72,10 +77,12 @@ export async function createKeycloakUser({
   name,
   email,
   password,
+  mfaRequired = false,
 }: {
   name: string;
   email: string;
   password: string;
+  mfaRequired?: boolean;
 }): Promise<string> {
   const { baseUrl, realm, token } = await adminSession();
 
@@ -109,7 +116,51 @@ export async function createKeycloakUser({
   if (!keycloakId) {
     throw new Error("Keycloak did not return a user ID for the created user");
   }
+
+  // Keycloak ignores realmRoles on user create, so the role is mapped
+  // afterwards. A failure removes the account again: an Admin without the
+  // role could sign in without TOTP.
+  if (mfaRequired) {
+    try {
+      await setKeycloakUserMfaRequired(keycloakId, true);
+    } catch (err) {
+      await deleteKeycloakUser(keycloakId);
+      throw err;
+    }
+  }
   return keycloakId;
+}
+
+// Add or remove the mfa-required role. The role is found by search because
+// portal-admin may list realm roles but not read one by name (403).
+export async function setKeycloakUserMfaRequired(keycloakId: string, required: boolean): Promise<void> {
+  const { baseUrl, realm, token } = await adminSession();
+  const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+
+  const lookup = await fetch(
+    `${baseUrl}/admin/realms/${realm}/roles?search=${encodeURIComponent(MFA_REQUIRED_ROLE)}&exact=true`,
+    { headers }
+  );
+  if (!lookup.ok) {
+    console.error(`Keycloak role lookup failed: ${lookup.status} ${await lookup.text()}`);
+    throw new Error("Failed to look up the MFA role");
+  }
+  const role = ((await lookup.json()) as { id: string; name: string }[]).find(
+    (r) => r.name === MFA_REQUIRED_ROLE
+  );
+  if (!role) {
+    throw new Error(`Keycloak realm role "${MFA_REQUIRED_ROLE}" is missing. Run scripts/sync-keycloak-realm.ts.`);
+  }
+
+  const res = await fetch(`${baseUrl}/admin/realms/${realm}/users/${keycloakId}/role-mappings/realm`, {
+    method: required ? "POST" : "DELETE",
+    headers,
+    body: JSON.stringify([{ id: role.id, name: role.name }]),
+  });
+  if (!res.ok) {
+    console.error(`Keycloak MFA role update failed: ${res.status} ${await res.text()}`);
+    throw new Error("Failed to update the MFA role on the Keycloak account");
+  }
 }
 
 // Partial update: Keycloak changes only the fields sent.

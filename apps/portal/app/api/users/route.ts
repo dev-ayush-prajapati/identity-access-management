@@ -56,7 +56,12 @@ export async function POST(req: NextRequest) {
 
   let keycloakId: string;
   try {
-    keycloakId = await createKeycloakUser({ name, email, password: tempPassword });
+    keycloakId = await createKeycloakUser({
+      name,
+      email,
+      password: tempPassword,
+      mfaRequired: targetType !== "EMPLOYEE",
+    });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to create Keycloak account" },
