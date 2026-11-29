@@ -3,10 +3,13 @@
 // docker-compose.yml starts Keycloak with --import-realm, which only imports a
 // realm that doesn't exist yet — so edits to the export never reach an
 // existing install. This closes that gap, idempotently (safe to re-run):
-//   1. realm settings (everything in the export except clients/users/components)
+//   1. realm settings (everything in the export except clients/users/components/roles)
 //   2. user profile (the one component the export carries)
 //   3. clients — created if missing, updated if present (export wins)
 //   4. service-account role grants (users[] entries with serviceAccountClientId)
+//   5. realm roles (roles.realm), created if missing, updated if present
+//   6. the browser login flow from keycloak/mfa-flow.json, rebuilt from scratch
+//   7. binding the realm's browserFlow to that flow
 //
 // Operator-only. It signs in as Keycloak's master admin from the ROOT .env —
 // the one place outside the container that login is used. The portal app
@@ -25,7 +28,18 @@ type RealmExport = {
   clients?: ClientRep[];
   users?: UserRep[];
   components?: Record<string, ComponentRep[]>;
+  roles?: { realm?: ({ name: string } & Record<string, unknown>)[] };
 } & Record<string, unknown>;
+type FlowNode = {
+  provider?: string; // an authenticator, when this node is an execution
+  flow?: string; // a subflow alias, when this node is a subflow
+  description?: string;
+  requirement: string;
+  config?: { alias: string; config: Record<string, string> };
+  executions?: FlowNode[];
+};
+type FlowDef = { alias: string; description?: string; executions: FlowNode[] };
+type ExecutionRep = { id: string; requirement: string } & Record<string, unknown>;
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -43,6 +57,10 @@ const adminPassword = requireEnv("KEYCLOAK_ADMIN_PASSWORD");
 const exported = JSON.parse(
   readFileSync(new URL("../../../keycloak/realm-export.json", import.meta.url), "utf8")
 ) as RealmExport;
+
+const mfaFlow = JSON.parse(
+  readFileSync(new URL("../../../keycloak/mfa-flow.json", import.meta.url), "utf8")
+) as FlowDef;
 
 if (exported.realm !== realm) {
   throw new Error(`realm-export.json is for "${exported.realm}", but KEYCLOAK_REALM is "${realm}"`);
@@ -86,7 +104,7 @@ async function findClient(clientId: string): Promise<ClientRep | undefined> {
   return client;
 }
 
-const { clients = [], users = [], components = {}, ...settings } = exported;
+const { clients = [], users = [], components = {}, roles = {}, ...settings } = exported;
 
 console.log(`Syncing keycloak/realm-export.json → ${baseUrl} (realm ${realm})\n`);
 
@@ -139,5 +157,81 @@ for (const user of users) {
     console.log(`  = ${user.username}: ${roleClientId} → ${roleNames.join(", ")}`);
   }
 }
+
+// 5. Realm roles. Keycloak answers 404 for a role that doesn't exist yet.
+for (const role of roles.realm ?? []) {
+  const path = `/roles/${encodeURIComponent(role.name)}`;
+  try {
+    await api("GET", path);
+    await api("PUT", path, role);
+    console.log(`  = updated realm role ${role.name}`);
+  } catch (err) {
+    if (!(err instanceof Error) || !err.message.includes(" failed: 404 ")) throw err;
+    await api("POST", "/roles", role);
+    console.log(`  + created realm role ${role.name}`);
+  }
+}
+
+// 6. Browser login flow. Replaced wholesale so a re-run always matches the file.
+// A flow can't be deleted while the realm uses it, so the realm is pointed at
+// the built-in "browser" flow first. Until step 7 finishes, sign-in has no MFA
+// step, so run this when nobody is mid-login.
+async function listExecutions(alias: string): Promise<ExecutionRep[]> {
+  return api<ExecutionRep[]>("GET", `/authentication/flows/${encodeURIComponent(alias)}/executions`);
+}
+
+async function addNodes(rootAlias: string, parentAlias: string, nodes: FlowNode[]): Promise<void> {
+  for (const node of nodes) {
+    const before = new Set((await listExecutions(rootAlias)).map((e) => e.id));
+    const parent = encodeURIComponent(parentAlias);
+    if (node.flow) {
+      await api("POST", `/authentication/flows/${parent}/executions/flow`, {
+        alias: node.flow,
+        description: node.description ?? "",
+        type: "basic-flow",
+        provider: "registration-page-form",
+      });
+    } else {
+      await api("POST", `/authentication/flows/${parent}/executions/execution`, { provider: node.provider });
+    }
+    // The create calls don't return the execution, so find it by what's new.
+    const created = (await listExecutions(rootAlias)).filter((e) => !before.has(e.id));
+    if (created.length !== 1) {
+      throw new Error(`Expected one new execution under ${parentAlias}, got ${created.length}`);
+    }
+    const [execution] = created;
+
+    await api("PUT", `/authentication/flows/${encodeURIComponent(rootAlias)}/executions`, {
+      ...execution,
+      requirement: node.requirement,
+    });
+    if (node.config) {
+      await api("POST", `/authentication/executions/${execution.id}/config`, node.config);
+    }
+    if (node.flow && node.executions) await addNodes(rootAlias, node.flow, node.executions);
+  }
+}
+
+const flows = await api<{ id: string; alias: string }[]>("GET", "/authentication/flows");
+const staleFlow = flows.find((f) => f.alias === mfaFlow.alias);
+if (staleFlow) {
+  await api("PUT", "", { browserFlow: "browser" });
+  await api("DELETE", `/authentication/flows/${staleFlow.id}`);
+}
+await api("POST", "/authentication/flows", {
+  alias: mfaFlow.alias,
+  description: mfaFlow.description ?? "",
+  providerId: "basic-flow",
+  topLevel: true,
+  builtIn: false,
+});
+await addNodes(mfaFlow.alias, mfaFlow.alias, mfaFlow.executions);
+console.log(`  ${staleFlow ? "=" : "+"} browser flow ${mfaFlow.alias}`);
+
+// 7. Bind. Last, so the realm never points at a half-built flow. Not in
+// realm-export.json: a fresh import naming a flow that doesn't exist yet
+// stops Keycloak from starting (checked on 26.0).
+await api("PUT", "", { browserFlow: mfaFlow.alias });
+console.log(`  = realm browserFlow -> ${mfaFlow.alias}`);
 
 console.log("\nDone.");

@@ -1,0 +1,58 @@
+{
+  "_comment": "Browser login flow with conditional TOTP. Kept out of realm-export.json because Keycloak's realm PUT ignores authenticationFlows and a realm import would need every built-in flow too. scripts/sync-keycloak-realm.ts builds it through the Admin API. Same shape as the built-in 'browser' flow, except its 'Browser - Conditional OTP' subflow is replaced by the two MFA subflows below.",
+  "alias": "browser-mfa",
+  "description": "Browser flow: TOTP required for users with the mfa-required realm role, optional for everyone else",
+  "executions": [
+    { "provider": "auth-cookie", "requirement": "ALTERNATIVE" },
+    { "provider": "auth-spnego", "requirement": "DISABLED" },
+    { "provider": "identity-provider-redirector", "requirement": "ALTERNATIVE" },
+    {
+      "flow": "browser-mfa organization",
+      "requirement": "ALTERNATIVE",
+      "executions": [
+        {
+          "flow": "browser-mfa conditional organization",
+          "requirement": "CONDITIONAL",
+          "executions": [
+            { "provider": "conditional-user-configured", "requirement": "REQUIRED" },
+            { "provider": "organization", "requirement": "ALTERNATIVE" }
+          ]
+        }
+      ]
+    },
+    {
+      "flow": "browser-mfa forms",
+      "requirement": "ALTERNATIVE",
+      "executions": [
+        { "provider": "auth-username-password-form", "requirement": "REQUIRED" },
+        {
+          "flow": "browser-mfa required otp",
+          "description": "Users with mfa-required must have TOTP. With none enrolled, Keycloak queues CONFIGURE_TOTP.",
+          "requirement": "CONDITIONAL",
+          "executions": [
+            {
+              "provider": "conditional-user-role",
+              "requirement": "REQUIRED",
+              "config": { "alias": "browser-mfa requires mfa-required", "config": { "condUserRole": "mfa-required", "negate": "false" } }
+            },
+            { "provider": "auth-otp-form", "requirement": "REQUIRED" }
+          ]
+        },
+        {
+          "flow": "browser-mfa optional otp",
+          "description": "Everyone else is asked for TOTP only if they enrolled one.",
+          "requirement": "CONDITIONAL",
+          "executions": [
+            {
+              "provider": "conditional-user-role",
+              "requirement": "REQUIRED",
+              "config": { "alias": "browser-mfa lacks mfa-required", "config": { "condUserRole": "mfa-required", "negate": "true" } }
+            },
+            { "provider": "conditional-user-configured", "requirement": "REQUIRED" },
+            { "provider": "auth-otp-form", "requirement": "REQUIRED" }
+          ]
+        }
+      ]
+    }
+  ]
+}
