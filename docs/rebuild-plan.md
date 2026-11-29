@@ -419,7 +419,7 @@ browser pass:
 |---|---|---|
 | 5.1 | Least-privilege admin: realm-scoped `portal-admin` service account replaces the master-admin login in the app and scripts; `scripts/sync-keycloak-realm.ts` applies `realm-export.json` to a running Keycloak (`--import-realm` skips an existing realm) | ✅ Done, verified live |
 | 5.2 | Realm hardening: password policy, brute-force lockout, session/token lifespans; `review-findings.md` #11 (optional last name) | ✅ Done, verified live |
-| 5.3 | MFA: TOTP **required for SuperAdmin and Admin**, opt-in for Employees | ✅ Done, verified live (throwaway Keycloak; dev Keycloak not yet synced) |
+| 5.3 | MFA: TOTP **required for SuperAdmin and Admin**, opt-in for Employees | ✅ Done, verified live (throwaway Keycloak); synced + backfilled on dev |
 | 5.4 | `review-findings.md` #9: finance-app authenticates to the PDP with its own Keycloak service-account token; `Application.clientId` replaces the self-reported origin and the shared secret | ⬜ |
 | 5.5 | Keycloak storage moves from embedded H2 to a `keycloak` database in the existing Postgres — **last, behind a volume backup**, full realm+user export/import | ⬜ |
 
@@ -528,8 +528,8 @@ showed all matching. Not kept as a script: new drift can't start any more
 
 **5.3 - MFA (2026-11-28, `feat/keycloak-mfa`).**
 Gate green (portal lint, `tsc --noEmit`, 221 tests, build; finance-app lint,
-`tsc --noEmit`, build). Not yet synced to the dev Keycloak (see operator
-steps below).
+`tsc --noEmit`, build). Synced and backfilled on the dev Keycloak
+2026-11-28 (see below).
 
 - **Role `mfa-required`** (new `roles.realm` entry in `realm-export.json`).
   Keycloak knows nothing about `UserType`, so the tier is written into
@@ -599,14 +599,21 @@ without it. Login was scripted as an authorization-code flow for the
   since there was no throwaway Postgres; it is type-checked only.
 - Not verified in a browser.
 
-**Not done / operator steps:** the dev Keycloak at :8080 has had neither the
-sync nor the backfill, so nobody there is forced to enroll yet. Run, from
-`apps/portal`, `node --env-file=../../.env --env-file=.env
-scripts/sync-keycloak-realm.ts`, then `node scripts/backfill-mfa-role.ts`.
-After that, the existing SuperAdmin and every Admin must enroll TOTP at their
-next sign-in; have an authenticator app ready. Until the sync runs there,
-creating an Admin fails (the role doesn't exist yet), and the account is
-rolled back.
+**Applied to the dev Keycloak (2026-11-28):** the sync ran once, exit 0. It
+created `mfa-required`, built `browser-mfa`, and moved `browserFlow` from
+`browser` to `browser-mfa`. Then `backfill-mfa-role.ts` ran against the dev
+Postgres, exit 0, 15 accounts: the role was set on 2 SuperAdmins
+(`ayush@iam-portal.local`, `qa.temp@northwind.example.com`) and 3 Admins
+(`testadmin@iam-portal.local`, `test@test.com`,
+`meera.iyer@northwind.example.com`), and cleared on 10 Employees. Keycloak's
+role-members list showed exactly those 5. Those 5 must enroll TOTP at their
+next sign-in. Not yet checked in a browser on dev. To undo: set the realm's
+`browserFlow` back to `browser`.
+
+Other installs: run, from `apps/portal`, `node --env-file=../../.env
+--env-file=.env scripts/sync-keycloak-realm.ts`, then
+`node scripts/backfill-mfa-role.ts`. Until the sync runs, creating an Admin
+fails (the role doesn't exist yet), and the account is rolled back.
 
 Original scope note: Replace the master-realm admin password grant
 (`lib/keycloak-admin.ts` authenticates as Keycloak's own `admin` user on every
