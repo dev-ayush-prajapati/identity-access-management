@@ -10,7 +10,11 @@
 
 import "dotenv/config";
 import { prisma } from "../lib/prisma.ts";
-import { createKeycloakUser, findKeycloakUserIdByEmail } from "../lib/keycloak-admin.ts";
+import {
+  createKeycloakUser,
+  findKeycloakUserIdByEmail,
+  setKeycloakUserMfaRequired,
+} from "../lib/keycloak-admin.ts";
 
 const { KEYCLOAK_BASE_URL, KEYCLOAK_REALM, SUPERADMIN_NAME, SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD } =
   process.env;
@@ -39,8 +43,9 @@ async function main() {
     let keycloakId = await findKeycloakUserIdByEmail(email);
     if (keycloakId) {
       console.log(`Keycloak user "${email}" already exists, reusing it.`);
+      await setKeycloakUserMfaRequired(keycloakId, true);
     } else {
-      keycloakId = await createKeycloakUser({ name, email, password });
+      keycloakId = await createKeycloakUser({ name, email, password, mfaRequired: true });
       console.log(`Created Keycloak user "${name}" (id: ${keycloakId}), temp password set, forced reset on first login.`);
     }
 

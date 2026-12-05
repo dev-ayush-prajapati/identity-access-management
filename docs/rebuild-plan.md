@@ -29,7 +29,7 @@ below.
 | 2 | Real enforcement | ✅ Done, verified live in browser. The 404 was dev-server port drift, now fixed |
 | 3 | Joiner / mover / leaver | ✅ Done, verified live in browser |
 | 4 | Audit log that deserves the name | ✅ Done, verified live in browser (structured fields, new events, pagination, atomic audit writes, hardened CSV export) |
-| 5 | Keycloak done properly | 🟡 In progress — 5.1 and 5.2 done, verified live; 5.3–5.5 not started |
+| 5 | Keycloak done properly | 🟡 In progress — 5.1–5.3 done, verified live; 5.4–5.5 not started |
 | 6 | Integrity + UI correctness | ⬜ Not started |
 | 7 | Presentation honesty | ⬜ Not started |
 
@@ -419,7 +419,7 @@ browser pass:
 |---|---|---|
 | 5.1 | Least-privilege admin: realm-scoped `portal-admin` service account replaces the master-admin login in the app and scripts; `scripts/sync-keycloak-realm.ts` applies `realm-export.json` to a running Keycloak (`--import-realm` skips an existing realm) | ✅ Done, verified live |
 | 5.2 | Realm hardening: password policy, brute-force lockout, session/token lifespans; `review-findings.md` #11 (optional last name) | ✅ Done, verified live |
-| 5.3 | MFA: TOTP **required for SuperAdmin and Admin**, opt-in for Employees | ⬜ |
+| 5.3 | MFA: TOTP **required for SuperAdmin and Admin**, opt-in for Employees | ✅ Done, verified live (throwaway Keycloak); synced + backfilled on dev |
 | 5.4 | `review-findings.md` #9: finance-app authenticates to the PDP with its own Keycloak service-account token; `Application.clientId` replaces the self-reported origin and the shared secret | ⬜ |
 | 5.5 | Keycloak storage moves from embedded H2 to a `keycloak` database in the existing Postgres — **last, behind a volume backup**, full realm+user export/import | ⬜ |
 
@@ -525,6 +525,95 @@ name and cleared `lastName` — 8 of 15 had drifted (invented last names like
 "Admin"/"Demo", and `testadmin`'s Keycloak first name was `Admin@123`). Re-run
 showed all matching. Not kept as a script: new drift can't start any more
 (creates set only `firstName`, renames go through Keycloak).
+
+**5.3 - MFA (2026-11-28, `feat/keycloak-mfa`).**
+Gate green (portal lint, `tsc --noEmit`, 221 tests, build; finance-app lint,
+`tsc --noEmit`, build). Synced and backfilled on the dev Keycloak
+2026-11-28 (see below).
+
+- **Role `mfa-required`** (new `roles.realm` entry in `realm-export.json`).
+  Keycloak knows nothing about `UserType`, so the tier is written into
+  Keycloak as one realm role, named for the policy rather than the tier.
+  `createKeycloakUser({ mfaRequired })` maps it right after the create and
+  deletes the new account if that fails, so no Admin exists without it.
+  `POST /api/users` passes `mfaRequired: targetType !== "EMPLOYEE"`;
+  `bootstrap-superadmin.ts` and `seed-demo.ts` (its Admin) pass it too, and
+  the bootstrap also maps it onto a reused Keycloak account. Tier changes
+  need no Keycloak call: `user-type` only moves between ADMIN and SUPERADMIN,
+  and both need MFA.
+- **Login flow `browser-mfa`** (`keycloak/mfa-flow.json`): a copy of the
+  built-in `browser` flow whose "Conditional OTP" subflow is replaced by two.
+  "required otp" = user has `mfa-required` + OTP form, so an Admin with no
+  authenticator is sent to TOTP setup. "optional otp" = user lacks the role +
+  has an OTP credential + OTP form, so an Employee is asked only after opting
+  in, and an Admin is never asked twice.
+- **Why a flow, not `requiredActions: ["CONFIGURE_TOTP"]` per user:** a
+  required action enforces enrollment once. An Admin could then delete the
+  authenticator in the account console and sign in with a password alone.
+  The flow re-checks on every sign-in.
+- **Sync script** gained three steps: realm roles (create or update), the
+  flow (rebuilt from the file on every run: the realm is pointed at the
+  built-in `browser` flow, the old copy deleted, the new one built execution
+  by execution with its requirements and role-condition configs), then
+  binding `browserFlow` to it. `browserFlow` is not in the export: a fresh
+  `--import-realm` naming a flow that doesn't exist yet stops Keycloak from
+  starting (checked on 26.0, "flow is null"). A consistency test in
+  `keycloak-admin.test.ts` checks the role name, both role conditions in the
+  flow file, and that the export never gains `browserFlow`.
+- **Backfill** - `scripts/backfill-mfa-role.ts` sets the role on every
+  non-archived Admin/SuperAdmin and clears it on Employees. Idempotent.
+- **Employee opt-in** is Keycloak's account console
+  (`/realms/iam-portal/account`, Signing in). No portal UI.
+- Probe findings that changed the plan: Keycloak 26.0 ignores `realmRoles` in
+  the create-user body, and `portal-admin` gets 403 on `GET /roles/{name}`
+  but 200 on `GET /roles?search=...&exact=true`. So the library looks the
+  role up by search and maps it with a second call. Mapping and unmapping
+  (`POST`/`DELETE /users/{id}/role-mappings/realm`) both work with the
+  existing `manage-users`/`view-users`/`query-users` grants; no new
+  privileges.
+
+**Verified against a real Keycloak (2026-11-28):** throwaway 26.0 container
+on :8081, imported from the export. The dev Keycloak on :8080 was not
+touched. Sync ran twice, exit 0 both times. The second run recreated the
+flow and logged no errors. Afterwards `browser-mfa` showed the expected 16
+executions with both role configs (`negate` false/true), and the realm's
+`browserFlow` was `browser-mfa`. Accounts were made with the real
+`createKeycloakUser`: the admin came back with `mfa-required`, the employee
+without it. Login was scripted as an authorization-code flow for the
+`portal` client, with a cookie jar:
+- Admin, first sign-in: password → **TOTP setup page**. Enrolled with a
+  computed code → redirect with `code=`.
+- Admin, next sign-in: password → **TOTP challenge**. `000000` was refused
+  ("Invalid authenticator code"). The right code → redirect with `code=`.
+  One challenge, not two.
+- Employee, no TOTP: password → redirect with `code=` straight away. No OTP
+  page.
+- Employee after enrolling TOTP: password → one TOTP challenge → `code=`.
+  Enrollment went through a one-off `CONFIGURE_TOTP` queued by the admin
+  API, the same credential the account console creates. The account
+  console UI itself was not exercised.
+- Admin whose OTP credential was deleted: the next sign-in went back to the
+  **TOTP setup page**.
+- `setKeycloakUserMfaRequired` cleared, then set, the role on the test admin
+  (checked via role mappings). `backfill-mfa-role.ts` itself was **not run**,
+  since there was no throwaway Postgres; it is type-checked only.
+- Not verified in a browser.
+
+**Applied to the dev Keycloak (2026-11-28):** the sync ran once, exit 0. It
+created `mfa-required`, built `browser-mfa`, and moved `browserFlow` from
+`browser` to `browser-mfa`. Then `backfill-mfa-role.ts` ran against the dev
+Postgres, exit 0, 15 accounts: the role was set on 2 SuperAdmins
+(`ayush@iam-portal.local`, `qa.temp@northwind.example.com`) and 3 Admins
+(`testadmin@iam-portal.local`, `test@test.com`,
+`meera.iyer@northwind.example.com`), and cleared on 10 Employees. Keycloak's
+role-members list showed exactly those 5. Those 5 must enroll TOTP at their
+next sign-in. Not yet checked in a browser on dev. To undo: set the realm's
+`browserFlow` back to `browser`.
+
+Other installs: run, from `apps/portal`, `node --env-file=../../.env
+--env-file=.env scripts/sync-keycloak-realm.ts`, then
+`node scripts/backfill-mfa-role.ts`. Until the sync runs, creating an Admin
+fails (the role doesn't exist yet), and the account is rolled back.
 
 Original scope note: Replace the master-realm admin password grant
 (`lib/keycloak-admin.ts` authenticates as Keycloak's own `admin` user on every

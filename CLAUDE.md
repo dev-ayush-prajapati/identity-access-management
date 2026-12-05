@@ -65,7 +65,7 @@ node scripts/bootstrap-superadmin.ts    # idempotent; creates the first SuperAdm
 node --env-file=../../.env --env-file=.env scripts/sync-keycloak-realm.ts   # apply keycloak/realm-export.json to a running Keycloak
 ```
 
-Keycloak access: the portal and its scripts act as the realm-scoped **`portal-admin` service account** (`KEYCLOAK_ADMIN_CLIENT_ID`/`_SECRET`, user-management roles only). Keycloak's master admin login lives **only in the root `.env`** (container + sync script) — never add it to `apps/portal/.env`. `--import-realm` skips an existing realm, so any `realm-export.json` change needs the sync script on an existing install.
+Keycloak access: the portal and its scripts act as the realm-scoped **`portal-admin` service account** (`KEYCLOAK_ADMIN_CLIENT_ID`/`_SECRET`, user-management roles only). Keycloak's master admin login lives **only in the root `.env`** (container + sync script) — never add it to `apps/portal/.env`. `--import-realm` skips an existing realm, so any `realm-export.json` change needs the sync script on an existing install. Admin/SuperAdmin Keycloak accounts carry the `mfa-required` realm role (`MFA_REQUIRED_ROLE`, mapped at creation by `createKeycloakUser({ mfaRequired })`); the `browser-mfa` login flow (`keycloak/mfa-flow.json`, built by the sync script) reads it to require TOTP.
 
 Config lives in `prisma.config.ts` (Prisma 7 style — loads `dotenv`, points at `prisma/schema.prisma`); the schema's datasource has no inline `url`.
 

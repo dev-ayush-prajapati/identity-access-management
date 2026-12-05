@@ -48,16 +48,26 @@ cd apps/portal
 npm install
 npx prisma generate       # produces lib/generated/prisma — no postinstall hook wires this up automatically
 npx prisma migrate deploy
+node --env-file=../../.env --env-file=.env scripts/sync-keycloak-realm.ts
 node scripts/bootstrap-superadmin.ts
 ```
 
+The sync script adds what `--import-realm` can't: the `mfa-required` realm role and the `browser-mfa` login flow. Run it before the bootstrap, which gives the SuperAdmin that role.
+
 The bootstrap script creates the first SuperAdmin (Keycloak login + matching Postgres row) — nobody exists yet to create one through the app UI. It's idempotent; safe to re-run.
 
-**Already had Keycloak running before a `keycloak/realm-export.json` change?** Docker Compose's `--import-realm` only imports a realm that doesn't exist yet, so apply the export to your running Keycloak (idempotent; uses the master admin login from the root `.env`):
+**Already had Keycloak running before a change to `keycloak/realm-export.json` or `keycloak/mfa-flow.json`?** Docker Compose's `--import-realm` only imports a realm that doesn't exist yet, and never builds the MFA flow. Apply both to your running Keycloak with the same sync command (idempotent; uses the master admin login from the root `.env`):
 
 ```bash
 cd apps/portal
 node --env-file=../../.env --env-file=.env scripts/sync-keycloak-realm.ts
+```
+
+**MFA.** SuperAdmins and Admins must sign in with a TOTP authenticator app, and Keycloak asks them to enroll one at their first sign-in. Employees can opt in from Keycloak's account console (`http://localhost:8080/realms/iam-portal/account`, under Signing in). Accounts created before MFA existed don't have the `mfa-required` role yet. After the sync, give it to them once; they then enroll at their next sign-in:
+
+```bash
+cd apps/portal
+node scripts/backfill-mfa-role.ts
 ```
 
 **3b. (Optional but recommended) Seed demo data:**

@@ -14,6 +14,14 @@
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 36000,
   "accessTokenLifespan": 300,
+  "roles": {
+    "realm": [
+      {
+        "name": "mfa-required",
+        "description": "Account must sign in with TOTP. Set on Admin and SuperAdmin accounts when they are created; read by the browser-mfa flow (keycloak/mfa-flow.json)."
+      }
+    ]
+  },
   "components": {
     "org.keycloak.userprofile.UserProfileProvider": [
       {

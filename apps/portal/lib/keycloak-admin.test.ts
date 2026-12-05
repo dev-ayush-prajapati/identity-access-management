@@ -1,9 +1,12 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  MFA_REQUIRED_ROLE,
+  createKeycloakUser,
   findKeycloakUserIdByEmail,
   generateTempPassword,
   setKeycloakUserEnabled,
+  setKeycloakUserMfaRequired,
   setKeycloakUserName,
 } from "./keycloak-admin";
 
@@ -103,6 +106,115 @@ describe("setKeycloakUserName", () => {
       .mockResolvedValueOnce(new Response("bad name", { status: 400 }));
 
     await expect(setKeycloakUserName("kc-1", "x")).rejects.toThrow("Failed to rename the Keycloak account");
+  });
+});
+
+function roleLookupResponse() {
+  return new Response(JSON.stringify([{ id: "role-1", name: "mfa-required" }]), { status: 200 });
+}
+
+function createdResponse() {
+  return new Response(null, { status: 201, headers: { Location: "http://kc/users/kc-1" } });
+}
+
+describe("createKeycloakUser", () => {
+  const person = { name: "Ann", email: "ann@x.com", password: "pw" };
+
+  it("maps no role for a plain account", async () => {
+    fetchMock.mockResolvedValueOnce(tokenResponse()).mockResolvedValueOnce(createdResponse());
+
+    await expect(createKeycloakUser(person)).resolves.toBe("kc-1");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  // Keycloak ignores realmRoles on create, so the role is mapped afterwards.
+  it("maps mfa-required after the create when mfaRequired is set", async () => {
+    fetchMock
+      .mockResolvedValueOnce(tokenResponse())
+      .mockResolvedValueOnce(createdResponse())
+      .mockResolvedValueOnce(tokenResponse())
+      .mockResolvedValueOnce(roleLookupResponse())
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await expect(createKeycloakUser({ ...person, mfaRequired: true })).resolves.toBe("kc-1");
+
+    const [url, init] = fetchMock.mock.calls[4];
+    expect(url).toBe("http://kc:8080/admin/realms/iam-portal/users/kc-1/role-mappings/realm");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual([{ id: "role-1", name: "mfa-required" }]);
+  });
+
+  // An Admin without the role could sign in without TOTP, so no account is kept.
+  it("deletes the new account when the role can't be mapped", async () => {
+    fetchMock
+      .mockResolvedValueOnce(tokenResponse())
+      .mockResolvedValueOnce(createdResponse())
+      .mockResolvedValueOnce(tokenResponse())
+      .mockResolvedValueOnce(new Response("nope", { status: 500 }))
+      .mockResolvedValueOnce(tokenResponse())
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await expect(createKeycloakUser({ ...person, mfaRequired: true })).rejects.toThrow("MFA role");
+
+    const [url, init] = fetchMock.mock.calls[5];
+    expect(url).toBe("http://kc:8080/admin/realms/iam-portal/users/kc-1");
+    expect(init.method).toBe("DELETE");
+  });
+});
+
+describe("setKeycloakUserMfaRequired", () => {
+  it("removes the role mapping when not required", async () => {
+    fetchMock
+      .mockResolvedValueOnce(tokenResponse())
+      .mockResolvedValueOnce(roleLookupResponse())
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await setKeycloakUserMfaRequired("kc-1", false);
+
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      "http://kc:8080/admin/realms/iam-portal/roles?search=mfa-required&exact=true"
+    );
+    expect(fetchMock.mock.calls[2][1].method).toBe("DELETE");
+  });
+
+  it("fails clearly when the realm has no mfa-required role yet", async () => {
+    fetchMock.mockResolvedValueOnce(tokenResponse()).mockResolvedValueOnce(new Response("[]", { status: 200 }));
+
+    await expect(setKeycloakUserMfaRequired("kc-1", true)).rejects.toThrow("sync-keycloak-realm");
+  });
+});
+
+// The role name, the realm export and the flow definition live in three
+// places; a rename in one would silently stop MFA from being enforced.
+describe("MFA realm config", () => {
+  type FlowNode = { provider?: string; config?: { config: Record<string, string> }; executions?: FlowNode[] };
+  const read = (name: string) =>
+    JSON.parse(readFileSync(new URL(`../../../keycloak/${name}`, import.meta.url), "utf8"));
+
+  function roleConditions(nodes: FlowNode[]): FlowNode[] {
+    return nodes.flatMap((n) => [
+      ...(n.provider === "conditional-user-role" ? [n] : []),
+      ...roleConditions(n.executions ?? []),
+    ]);
+  }
+
+  it("defines the role in the realm export", () => {
+    const realm = read("realm-export.json") as { roles: { realm: { name: string }[] } };
+    expect(realm.roles.realm.map((r) => r.name)).toContain(MFA_REQUIRED_ROLE);
+  });
+
+  it("has the browser flow check that role, once as a requirement and once negated", () => {
+    const flow = read("mfa-flow.json") as { executions: FlowNode[] };
+    const configs = roleConditions(flow.executions).map((c) => c.config?.config);
+
+    expect(configs.map((c) => c?.condUserRole)).toEqual([MFA_REQUIRED_ROLE, MFA_REQUIRED_ROLE]);
+    expect(configs.map((c) => c?.negate)).toEqual(["false", "true"]);
+  });
+
+  // A fresh import naming a flow that doesn't exist yet stops Keycloak from
+  // starting (checked on 26.0), so the sync script binds it instead.
+  it("leaves browserFlow out of the export", () => {
+    expect(read("realm-export.json")).not.toHaveProperty("browserFlow");
   });
 });
 

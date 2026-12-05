@@ -222,6 +222,7 @@ async function seedUser(person: Person): Promise<SeededUser> {
       name: person.name,
       email: person.email,
       password,
+      mfaRequired: person.userType === "ADMIN",
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
