@@ -104,7 +104,7 @@ describe("POST /api/applications", () => {
 
     expect(res.status).toBe(201);
     expect(prismaMock.application.create).toHaveBeenCalledWith({
-      data: { name: "Finance", url: "https://finance.example.com", description: null },
+      data: { name: "Finance", url: "https://finance.example.com", description: null, clientId: null },
     });
     expect(logAuditMock).toHaveBeenCalledWith(
       expect.objectContaining({

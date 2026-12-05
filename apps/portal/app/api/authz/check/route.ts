@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { logAudit, requestMeta } from "@/lib/audit";
+import { verifyServiceToken } from "@/lib/service-token";
 
 // The policy decision point: any application that shares Keycloak identity
 // with this portal (currently just finance-app) calls this to ask "does
@@ -12,7 +12,8 @@ import { logAudit, requestMeta } from "@/lib/audit";
 //
 // This is a service-to-service call, not a browser session: there is no
 // Auth.js session here to check via requireUserType, so the caller
-// authenticates with a shared secret instead.
+// authenticates with its own Keycloak service-account token (client-credentials
+// grant), and the Application is identified by that token's client id.
 export type AuthzReason =
   | "allow"
   | "no_account"
@@ -22,39 +23,14 @@ export type AuthzReason =
   | "no_grant"
   | "unknown_application";
 
-function requireServiceSecret(req: NextRequest): NextResponse | null {
-  const expected = process.env.AUTHZ_SERVICE_SECRET;
-  if (!expected) {
-    // A missing secret must never silently mean "allow everything" — it
-    // means the deployment is misconfigured, and every caller should see
-    // that as a hard failure instead of an open gate.
-    return NextResponse.json({ error: "Service not configured" }, { status: 500 });
-  }
-
-  const header = req.headers.get("authorization");
-  const provided = header?.startsWith("Bearer ") ? header.slice(7) : null;
-  const providedBuf = provided ? Buffer.from(provided) : null;
-  const expectedBuf = Buffer.from(expected);
-  const valid =
-    !!providedBuf &&
-    providedBuf.length === expectedBuf.length &&
-    crypto.timingSafeEqual(providedBuf, expectedBuf);
-
-  if (!valid) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  return null;
-}
-
 async function decide(
   keycloakId: string,
-  origin: string
+  clientId: string
 ): Promise<{ allow: boolean; reason: AuthzReason; userId: string | null }> {
-  // Matched by the Application's registered URL, not its admin-editable
-  // display name — the name is meant for humans in the catalog UI, the URL
-  // is the one thing a calling app inherently knows about itself.
-  const applications = await prisma.application.findMany({ where: { url: origin } });
-  if (applications.length === 0) {
+  // Matched by the verified Keycloak client id, which is unique per
+  // Application - not by a URL the caller reports about itself.
+  const application = await prisma.application.findUnique({ where: { clientId } });
+  if (!application) {
     return { allow: false, reason: "unknown_application", userId: null };
   }
 
@@ -76,7 +52,7 @@ async function decide(
   }
 
   const grant = await prisma.roleAccess.findFirst({
-    where: { roleId: user.roleId, applicationId: { in: applications.map((a) => a.id) } },
+    where: { roleId: user.roleId, applicationId: application.id },
   });
 
   return grant
@@ -85,32 +61,38 @@ async function decide(
 }
 
 export async function POST(req: NextRequest) {
-  const secretError = requireServiceSecret(req);
-  if (secretError) return secretError;
+  const header = req.headers.get("authorization");
+  const caller = await verifyServiceToken(header?.startsWith("Bearer ") ? header.slice(7) : null);
+  if (!caller.ok) {
+    return NextResponse.json(
+      { error: caller.status === 401 ? "Unauthorized" : "Service not configured" },
+      { status: caller.status }
+    );
+  }
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "JSON body required" }, { status: 400 });
+  }
   const keycloakId = typeof body.keycloakId === "string" ? body.keycloakId : "";
-  const origin = typeof body.origin === "string" ? body.origin : "";
   // Distinguishes a one-time login attempt (worth an audit row) from this
   // same app re-checking on every subsequent request to catch a revoke
   // (not worth one per page view — see docs/plan.md, Phase 2).
   const trigger = body.trigger === "signIn" ? "signIn" : "revalidate";
 
-  if (!keycloakId || !origin) {
-    return NextResponse.json(
-      { error: "keycloakId and origin are required" },
-      { status: 400 }
-    );
+  if (!keycloakId) {
+    return NextResponse.json({ error: "keycloakId is required" }, { status: 400 });
   }
 
-  const decision = await decide(keycloakId, origin);
+  const { clientId } = caller;
+  const decision = await decide(keycloakId, clientId);
 
   if (trigger === "signIn" && !decision.allow) {
     await logAudit({
       actorId: decision.userId,
       action: "AUTHZ_DENIED",
-      details: `Denied sign-in to application at "${origin}" — ${decision.reason}`,
-      metadata: { origin, reason: decision.reason },
+      details: `Denied sign-in to application with client "${clientId}" — ${decision.reason}`,
+      metadata: { clientId, reason: decision.reason },
       outcome: "DENIED",
       ...requestMeta(req),
     });

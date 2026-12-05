@@ -14,10 +14,11 @@ export async function PATCH(
   const { id } = await params;
 
   const body = await req.json();
-  const data: { name?: string; url?: string; description?: string | null } = {};
+  const data: { name?: string; url?: string; description?: string | null; clientId?: string | null } = {};
   if (typeof body.name === "string" && body.name.trim()) data.name = body.name.trim();
   if (typeof body.url === "string" && body.url.trim()) data.url = body.url.trim();
   if (typeof body.description === "string") data.description = body.description.trim() || null;
+  if (typeof body.clientId === "string") data.clientId = body.clientId.trim() || null;
 
   if (Object.keys(data).length === 0) {
     return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });
@@ -51,11 +52,11 @@ export async function PATCH(
     if (code === "P2025") {
       return NextResponse.json({ error: "Application not found" }, { status: 404 });
     }
-    // Same answer POST gives — the unique index on Application.name is the
+    // Same answer POST gives. The unique indexes on Application.name and clientId are the
     // check, so there's no read-then-write race to lose.
     if (code === "P2002") {
       return NextResponse.json(
-        { error: "An application with this name already exists" },
+        { error: "An application with this name or client id already exists" },
         { status: 409 }
       );
     }

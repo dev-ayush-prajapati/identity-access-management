@@ -61,7 +61,7 @@
       "protocol": "openid-connect",
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false,
+      "serviceAccountsEnabled": true,
       "redirectUris": ["http://localhost:3001/*"],
       "webOrigins": ["http://localhost:3001"],
       "attributes": {

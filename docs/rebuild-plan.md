@@ -420,9 +420,29 @@ browser pass:
 | 5.1 | Least-privilege admin: realm-scoped `portal-admin` service account replaces the master-admin login in the app and scripts; `scripts/sync-keycloak-realm.ts` applies `realm-export.json` to a running Keycloak (`--import-realm` skips an existing realm) | ✅ Done, verified live |
 | 5.2 | Realm hardening: password policy, brute-force lockout, session/token lifespans; `review-findings.md` #11 (optional last name) | ✅ Done, verified live |
 | 5.3 | MFA: TOTP **required for SuperAdmin and Admin**, opt-in for Employees | ✅ Done, verified live (throwaway Keycloak); synced + backfilled on dev |
-| 5.4 | `review-findings.md` #9: finance-app authenticates to the PDP with its own Keycloak service-account token; `Application.clientId` replaces the self-reported origin and the shared secret | ⬜ |
+| 5.4 | `review-findings.md` #9: finance-app authenticates to the PDP with its own Keycloak service-account token; `Application.clientId` replaces the self-reported origin and the shared secret | Code done, gate green; live pass pending |
 | 5.5 | Keycloak storage moves from embedded H2 to a `keycloak` database in the existing Postgres — **last, behind a volume backup**, full realm+user export/import | ⬜ |
 
+**5.4 - PDP authenticates by service-account token (2026-11-29, `feat/finance-pdp-service-account`).**
+Portal gate green (`tsc`, lint, 220 tests); finance-app `tsc` and lint green.
+Live browser/Keycloak pass not yet done.
+
+- `finance-app` Keycloak client now has `serviceAccountsEnabled`. The app
+  fetches a client-credentials token (cached until 30s before expiry) and
+  sends it to `/api/authz/check`. `AUTHZ_SERVICE_SECRET` and the
+  hardcoded `THIS_APP_URL` are gone; `PORTAL_URL` is env.
+- `lib/service-token.ts`: the portal introspects the token against Keycloak
+  with its own client. Inactive tokens and user (non-service-account) tokens
+  get 401; a Keycloak failure or missing config gets 500.
+- `Application.clientId` (unique, nullable; migration
+  `20261129000000_application_client_id`, backfills the dev Finance App).
+  The PDP finds the Application by the token's client id, so a spoofed
+  origin or a duplicate URL no longer matters. Settable via the applications
+  API and `seed-demo`; there is no field for it in the catalog UI yet.
+- Operator steps on an existing dev stack: `npx prisma migrate deploy`,
+  `node scripts/sync-keycloak-realm.ts` (enables the service account), set
+  `PORTAL_URL` and drop `AUTHZ_SERVICE_SECRET` from both `.env` files,
+  restart both apps.
 **5.1 — least-privilege admin (2026-10-04, `feat/keycloak-service-account`).**
 Gate green (lint, `tsc --noEmit`, 203 tests, build).
 

@@ -23,6 +23,7 @@ export async function POST(req: NextRequest) {
   const url = typeof body.url === "string" ? body.url.trim() : "";
   const description =
     typeof body.description === "string" ? body.description.trim() || null : null;
+  const clientId = typeof body.clientId === "string" ? body.clientId.trim() || null : null;
 
   if (!name || !url) {
     return NextResponse.json({ error: "name and url are required" }, { status: 400 });
@@ -40,9 +41,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  if (clientId && (await prisma.application.findUnique({ where: { clientId } }))) {
+    return NextResponse.json(
+      { error: "Another application already uses this Keycloak client id" },
+      { status: 409 }
+    );
+  }
+
   // The application and its audit row commit together or not at all.
   const application = await prisma.$transaction(async (tx) => {
-    const created = await tx.application.create({ data: { name, url, description } });
+    const created = await tx.application.create({ data: { name, url, description, clientId } });
     await logAudit(
       {
         actorId: session.user.id,
@@ -50,7 +58,7 @@ export async function POST(req: NextRequest) {
         details: `Created application "${name}"`,
         targetType: "Application",
         targetId: created.id,
-        metadata: { name, url },
+        metadata: { name, url, clientId },
         ...requestMeta(req),
       },
       tx

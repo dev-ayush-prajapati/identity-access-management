@@ -1,43 +1,41 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { jsonRequest } from "@/test/helpers";
 
-const { prismaMock, logAuditMock } = vi.hoisted(() => ({
+const { prismaMock, logAuditMock, verifyMock } = vi.hoisted(() => ({
   prismaMock: {
-    application: { findMany: vi.fn() },
+    application: { findUnique: vi.fn() },
     user: { findUnique: vi.fn() },
     roleAccess: { findFirst: vi.fn() },
   },
   logAuditMock: vi.fn(),
+  verifyMock: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+vi.mock("@/lib/service-token", () => ({ verifyServiceToken: verifyMock }));
 vi.mock("@/lib/audit", () => ({ logAudit: logAuditMock, requestMeta: () => ({}) }));
 
 import { POST } from "./route";
 
 const URL_ = "http://localhost:3000/api/authz/check";
-const SECRET = "test-secret";
-const AUTH_HEADER = { Authorization: `Bearer ${SECRET}` };
+const TOKEN = "test-token";
+const AUTH_HEADER = { Authorization: `Bearer ${TOKEN}` };
 
-const FINANCE_APP = { id: "app-1", name: "Finance App", url: "http://localhost:3001" };
+const FINANCE_APP = { id: "app-1", name: "Finance App", clientId: "finance-app" };
 
-function body(overrides: Partial<{ keycloakId: string; origin: string; trigger: string }> = {}) {
-  return { keycloakId: "kc-1", origin: "http://localhost:3001", ...overrides };
+function body(overrides: Partial<{ keycloakId: string; trigger: string }> = {}) {
+  return { keycloakId: "kc-1", ...overrides };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  process.env.AUTHZ_SERVICE_SECRET = SECRET;
-  prismaMock.application.findMany.mockResolvedValue([FINANCE_APP]);
+  verifyMock.mockResolvedValue({ ok: true, clientId: "finance-app" });
+  prismaMock.application.findUnique.mockResolvedValue(FINANCE_APP);
 });
 
-afterEach(() => {
-  delete process.env.AUTHZ_SERVICE_SECRET;
-});
-
-describe("service-secret gate", () => {
-  it("500s when the server has no secret configured", async () => {
-    delete process.env.AUTHZ_SERVICE_SECRET;
+describe("service-token gate", () => {
+  it("500s when the server cannot verify tokens (misconfigured or Keycloak down)", async () => {
+    verifyMock.mockResolvedValue({ ok: false, status: 500 });
 
     const res = await POST(jsonRequest(URL_, "POST", body(), AUTH_HEADER));
 
@@ -45,16 +43,35 @@ describe("service-secret gate", () => {
   });
 
   it("401s when no Authorization header is sent", async () => {
+    verifyMock.mockResolvedValue({ ok: false, status: 401 });
+
     const res = await POST(jsonRequest(URL_, "POST", body()));
 
     expect(res.status).toBe(401);
+    expect(verifyMock).toHaveBeenCalledWith(null);
     expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
   });
 
-  it("401s when the secret is wrong", async () => {
+  it("401s when the token is not valid", async () => {
+    verifyMock.mockResolvedValue({ ok: false, status: 401 });
+
     const res = await POST(jsonRequest(URL_, "POST", body(), { Authorization: "Bearer nope" }));
 
     expect(res.status).toBe(401);
+    expect(verifyMock).toHaveBeenCalledWith("nope");
+  });
+
+  it("looks the Application up by the verified client id, never by anything in the body", async () => {
+    verifyMock.mockResolvedValue({ ok: true, clientId: "finance-app" });
+    prismaMock.user.findUnique.mockResolvedValue(null);
+
+    await POST(
+      jsonRequest(URL_, "POST", { ...body(), origin: "http://evil.example", clientId: "intranet" }, AUTH_HEADER)
+    );
+
+    expect(prismaMock.application.findUnique).toHaveBeenCalledWith({
+      where: { clientId: "finance-app" },
+    });
   });
 });
 
@@ -64,17 +81,11 @@ describe("request validation", () => {
 
     expect(res.status).toBe(400);
   });
-
-  it("400s when origin is missing", async () => {
-    const res = await POST(jsonRequest(URL_, "POST", body({ origin: "" }), AUTH_HEADER));
-
-    expect(res.status).toBe(400);
-  });
 });
 
 describe("decision", () => {
-  it("denies with unknown_application when no Application is registered at that origin", async () => {
-    prismaMock.application.findMany.mockResolvedValue([]);
+  it("denies with unknown_application when no Application is registered for that client id", async () => {
+    prismaMock.application.findUnique.mockResolvedValue(null);
 
     const res = await POST(jsonRequest(URL_, "POST", body(), AUTH_HEADER));
     const data = await res.json();
@@ -149,7 +160,7 @@ describe("decision", () => {
 
     expect(data).toEqual({ allow: false, reason: "no_grant" });
     expect(prismaMock.roleAccess.findFirst).toHaveBeenCalledWith({
-      where: { roleId: "r1", applicationId: { in: ["app-1"] } },
+      where: { roleId: "r1", applicationId: "app-1" },
     });
   });
 
