@@ -69,6 +69,9 @@ const APPLICATIONS = [
     // clicking through to it without a second login is the SSO proof the whole
     // demo turns on. The rest point at example.com on purpose.
     url: "http://localhost:3001",
+    // Matches the finance-app client in keycloak/realm-export.json: the PDP
+    // identifies this app by its service-account token, not by its URL.
+    clientId: "finance-app",
     at: daysAgo(11, 11, 15),
   },
   {
@@ -293,6 +296,7 @@ async function seedApplications(actorId: string | null): Promise<Map<string, str
         name: app.name,
         description: app.description,
         url: app.url,
+        clientId: "clientId" in app ? app.clientId : null,
         createdAt: app.at,
       },
     });

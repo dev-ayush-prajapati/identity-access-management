@@ -68,6 +68,9 @@ model Application {
   name        String       @unique
   description String?
   url         String
+  // Keycloak client id of the app, as it appears in the service-account token
+  // it presents to /api/authz/check. Unique, so one app = one identity.
+  clientId    String?      @unique
   access      RoleAccess[]
   createdAt   DateTime     @default(now())
 }
