@@ -197,7 +197,7 @@ export async function DELETE(
   // and its audit row commit together or not at all.
   try {
     await prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id }, data: { archivedAt: new Date(), status: "DISABLED" } });
+      await tx.user.update({ where: { id }, data: { archivedAt: new Date(), status: "DISABLED", roleId: null } });
       await logAudit(
         {
           actorId: session.user.id,

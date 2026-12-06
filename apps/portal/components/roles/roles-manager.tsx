@@ -1,5 +1,6 @@
 "use client";
 
+import { apiRequest } from "@/lib/api-client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -67,17 +68,16 @@ export function RolesManager({ initialRoles }: RolesManagerProps) {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const res = await fetch(editingId ? `/api/roles/${editingId}` : "/api/roles", {
+      const result = await apiRequest<Role>(editingId ? `/api/roles/${editingId}` : "/api/roles", {
         method: editingId ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name }),
+        json: { name },
       });
-      const data = await res.json();
 
-      if (!res.ok) {
-        toast.error(data.error ?? "Something went wrong");
+      if (!result.ok) {
+        toast.error(result.error);
         return;
       }
+      const data = result.data;
 
       if (editingId) {
         setRoles((prev) => prev.map((r) => (r.id === editingId ? data : r)));
@@ -102,13 +102,12 @@ export function RolesManager({ initialRoles }: RolesManagerProps) {
     if (!deleteTarget) return;
     const role = deleteTarget;
 
-    const res = await fetch(`/api/roles/${role.id}`, { method: "DELETE" });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      toast.error(data.error ?? "Failed to delete");
+    const result = await apiRequest(`/api/roles/${role.id}`, { method: "DELETE" }, "Failed to delete");
+    if (!result.ok) {
+      toast.error(result.error);
       // Rejecting is how ConfirmDialog knows to stay open; the toast above
       // already carries the reason.
-      throw new Error(data.error ?? "Failed to delete");
+      throw new Error(result.error);
     }
     setRoles((prev) => prev.filter((r) => r.id !== role.id));
     toast.success("Role deleted");

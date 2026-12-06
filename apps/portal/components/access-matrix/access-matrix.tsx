@@ -1,5 +1,6 @@
 "use client";
 
+import { apiRequest } from "@/lib/api-client";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -66,15 +67,14 @@ export function AccessMatrix({ roles, applications, initialAccess }: AccessMatri
     setPending((prev) => new Set(prev).add(key));
 
     try {
-      const res = await fetch("/api/access-matrix", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ roleId, applicationId, granted }),
-      });
+      const result = await apiRequest(
+        "/api/access-matrix",
+        { method: "PATCH", json: { roleId, applicationId, granted } },
+        "Failed to update access"
+      );
 
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        toast.error(data.error ?? "Failed to update access");
+      if (!result.ok) {
+        toast.error(result.error);
         // Revert on failure.
         setAccess((prev) => {
           const next = new Set(prev);
