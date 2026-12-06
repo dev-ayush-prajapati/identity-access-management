@@ -13,7 +13,29 @@ const focusRing =
 // local credentials form and no other identity providers configured, so
 // there's nothing else real to put here (see docs/planning-notes.md §3:
 // "single Keycloak-hosted login page, same for everyone").
-export default async function SignInPage() {
+export default async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ callbackUrl?: string }>;
+}) {
+  // Middleware sends signed-out visitors here with where they were headed.
+  // Only a same-site path is passed on, so this page cannot be used as an open
+  // redirect.
+  const { callbackUrl } = await searchParams;
+  const safeCallback = (() => {
+    if (!callbackUrl) return null;
+    try {
+      const u = new URL(callbackUrl, "http://placeholder.invalid");
+      const sameSite =
+        u.origin === "http://placeholder.invalid" ||
+        u.origin === process.env.AUTH_URL ||
+        u.origin === "http://localhost:3000";
+      return sameSite ? `${u.pathname}${u.search}` : null;
+    } catch {
+      return null;
+    }
+  })();
+
   // Live account, not the session token — same reasoning as app/page.tsx.
   const user = await getLiveUser();
   if (user && decidePageAccess(user, "ANY").allow) {
@@ -65,7 +87,11 @@ export default async function SignInPage() {
 
           <div className="space-y-2">
             <Link
-              href="/api/auth/signin"
+              href={
+                safeCallback
+                  ? `/api/auth/signin?callbackUrl=${encodeURIComponent(safeCallback)}`
+                  : "/api/auth/signin"
+              }
               className={cn(
                 "flex w-full items-center justify-center rounded-full bg-slash-paper px-6 py-3 text-sm font-medium text-black transition-transform duration-200 hover:scale-[1.02] hover:opacity-90",
                 focusRing

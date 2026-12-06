@@ -41,7 +41,8 @@ const MATRIX_GRANTS = [
 ];
 
 // Decorative preview of the Audit Log, same treatment as the matrix above:
-// illustrative only, aria-hidden, not a claim about real activity.
+// illustrative only, aria-hidden, labelled "Example" on the page. This page is
+// public, so it deliberately does not show real audit rows.
 const ACTIVITY_FEED = [
   { actor: "Admin", action: "granted Finance → CRM" },
   { actor: "Employee", action: "signed in via SSO" },
@@ -87,10 +88,10 @@ const FEATURES = [
   },
 ];
 
-const STATS = [
+const STATS: { value: number; suffix?: string; caption: string }[] = [
   { value: 3, caption: "account tiers — SuperAdmin, Admin, Employee, each seeing only their own tools." },
   { value: 1, caption: "sign-in, shared by every connected app through Keycloak." },
-  { value: 100, suffix: "%", caption: "of grants and sign-ins written to one audit trail — nothing off the record." },
+  { value: 0, caption: "passwords stored by this portal — Keycloak holds every credential." },
 ];
 
 const focusRing =
@@ -243,7 +244,7 @@ export default async function Home() {
                 <div className="mb-4 flex items-center gap-2">
                   <Activity className="size-3.5 text-slash-fog" />
                   <span className="font-mono text-[10px] tracking-[0.15em] text-slash-fog uppercase">
-                    Recent activity
+                    Example activity
                   </span>
                 </div>
                 <ul className="stagger flex flex-col gap-3">

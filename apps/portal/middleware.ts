@@ -18,7 +18,9 @@ const { auth } = NextAuth(authConfig);
 // lib/page-auth.test.ts fails if a zone page doesn't.
 export default auth((req) => {
   if (!req.auth?.user) {
-    const signInUrl = new URL("/api/auth/signin", req.nextUrl.origin);
+    // Same entry point as the landing page's "Sign in" button, so both paths
+    // show the branded /sign-in page before Keycloak.
+    const signInUrl = new URL("/sign-in", req.nextUrl.origin);
     signInUrl.searchParams.set("callbackUrl", req.nextUrl.href);
     return NextResponse.redirect(signInUrl);
   }
