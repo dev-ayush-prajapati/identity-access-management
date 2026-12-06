@@ -420,12 +420,12 @@ browser pass:
 | 5.1 | Least-privilege admin: realm-scoped `portal-admin` service account replaces the master-admin login in the app and scripts; `scripts/sync-keycloak-realm.ts` applies `realm-export.json` to a running Keycloak (`--import-realm` skips an existing realm) | ✅ Done, verified live |
 | 5.2 | Realm hardening: password policy, brute-force lockout, session/token lifespans; `review-findings.md` #11 (optional last name) | ✅ Done, verified live |
 | 5.3 | MFA: TOTP **required for SuperAdmin and Admin**, opt-in for Employees | ✅ Done, verified live (throwaway Keycloak); synced + backfilled on dev |
-| 5.4 | `review-findings.md` #9: finance-app authenticates to the PDP with its own Keycloak service-account token; `Application.clientId` replaces the self-reported origin and the shared secret | Code done, gate green; live pass pending |
+| 5.4 | `review-findings.md` #9: finance-app authenticates to the PDP with its own Keycloak service-account token; `Application.clientId` replaces the self-reported origin and the shared secret | Done, verified live 2026-12-06 |
 | 5.5 | Keycloak storage moves from embedded H2 to a `keycloak` database in the existing Postgres — **last, behind a volume backup**, full realm+user export/import | ⬜ |
 
 **5.4 - PDP authenticates by service-account token (2026-11-29, `feat/finance-pdp-service-account`).**
 Portal gate green (`tsc`, lint, 220 tests); finance-app `tsc` and lint green.
-Live browser/Keycloak pass not yet done.
+Verified live 2026-12-06.
 
 - `finance-app` Keycloak client now has `serviceAccountsEnabled`. The app
   fetches a client-credentials token (cached until 30s before expiry) and
@@ -646,7 +646,7 @@ Keycloak checkbox, and it only means something once Phase 2 actually lands.
 
 ## Phase 6 — Integrity + UI correctness ⬜
 
-Code done (2026-11-30, `feat/ui-correctness`); gate green (`tsc`, lint, 234 tests); live pass pending.
+Code done (2026-11-30, `feat/ui-correctness`); gate green (`tsc`, lint, 234 tests); verified live 2026-12-06.
 
 - `lib/api-client.ts` (`apiRequest`) never throws: a network failure or a non-JSON error becomes `ok: false` with a message. The four managers use it, so a failed request now toasts and the access-matrix toggle reverts instead of showing success.
 - `router.refresh()` after every successful mutation in all managers (only Roles had it).
@@ -670,7 +670,9 @@ role an archived user once held becomes undeletable again.
 
 ## Phase 7 — Presentation honesty ⬜
 
-Not started. Resolve the `/sign-in` page vs. `middleware.ts` inconsistency
+Done and verified live 2026-12-06 (PR #27). Middleware now redirects through `/sign-in` (carrying a same-site callback), the landing page's activity feed is labelled "Example" and the unprovable 100% stat is replaced, and `docs/demo-script.md` is rewritten around revoke-and-lock-out.
+
+**Original scope:** Resolve the `/sign-in` page vs. `middleware.ts` inconsistency
 (middleware's own redirect-when-unauthenticated path bypasses `/sign-in`
 entirely, going straight to `/api/auth/signin` — the two entry points behave
 differently today). Decide what to do with the landing page's hardcoded
