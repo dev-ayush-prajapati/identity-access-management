@@ -1,8 +1,6 @@
 import Link from "next/link";
 import localFont from "next/font/local";
 import {
-  Activity,
-  Check,
   Grid3x3,
   KeyRound,
   ScrollText,
@@ -12,6 +10,7 @@ import { redirect } from "next/navigation";
 import { ZONE_HOME, decidePageAccess, getLiveUser } from "@/lib/page-auth";
 import { cn } from "@/lib/utils";
 import { AnimatedNumber } from "@/components/common/animated-number";
+import { AccessHero } from "@/components/ui/access-hero";
 
 // Vendored for the same reason as the fonts in app/layout.tsx.
 const displaySerif = localFont({
@@ -26,29 +25,6 @@ const uiSans = localFont({
   variable: "--font-slash-sans",
   weight: "300 600",
 });
-
-// Decorative preview of the real Access Matrix (Role x Application). Not
-// live data - just enough of a pattern to read as believable. Purely
-// illustrative, so the whole thing is aria-hidden; the surrounding copy
-// carries the meaning for screen readers.
-const MATRIX_ROLES = ["HR", "Finance", "IT", "Ops"];
-const MATRIX_APPS = ["Payroll", "CRM", "VPN", "Docs"];
-const MATRIX_GRANTS = [
-  [true, false, false, true],
-  [true, true, false, true],
-  [false, false, true, true],
-  [false, false, true, false],
-];
-
-// Decorative preview of the Audit Log, same treatment as the matrix above:
-// illustrative only, aria-hidden, labelled "Example" on the page. This page is
-// public, so it deliberately does not show real audit rows.
-const ACTIVITY_FEED = [
-  { actor: "Admin", action: "granted Finance → CRM" },
-  { actor: "Employee", action: "signed in via SSO" },
-  { actor: "SuperAdmin", action: "added a new application" },
-  { actor: "Admin", action: "revoked IT → Payroll" },
-];
 
 const STEPS = [
   {
@@ -97,15 +73,6 @@ const STATS: { value: number; suffix?: string; caption: string }[] = [
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slash-copper focus-visible:ring-offset-2 focus-visible:ring-offset-slash-obsidian";
 
-function LiveDot() {
-  return (
-    <span className="relative mr-1.5 inline-flex size-1.5">
-      <span className="pulse-dot absolute inline-block size-1.5 rounded-full bg-slash-copper" />
-      <span className="relative inline-block size-1.5 rounded-full bg-slash-copper" />
-    </span>
-  );
-}
-
 export default async function Home() {
   // Route by the live account, not the session token: a disabled or archived
   // account that still holds a cookie gets this signed-out page (not a
@@ -140,130 +107,9 @@ export default async function Home() {
       </header>
 
       <main>
-        <section className="relative overflow-hidden">
-          {/* Ambient glow - purely atmospheric, sits behind everything in this section. */}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-            <div
-              className="absolute top-[-12rem] left-1/2 h-[36rem] w-[60rem] -translate-x-1/2 rounded-full opacity-20 blur-[120px]"
-              style={{ backgroundImage: "var(--gradient-slash-gilded)" }}
-            />
-          </div>
+        <AccessHero />
 
-          <div className="mx-auto grid max-w-[1216px] gap-16 px-6 py-16 md:grid-cols-2 md:items-center md:py-28">
-            <div className="stagger flex flex-col gap-6">
-              <span className="animate-fade-up font-mono text-xs tracking-[0.2em] text-slash-copper uppercase">
-                Identity &amp; Access Management
-              </span>
-              <h1 className="animate-fade-up text-6xl leading-[0.98] font-semibold tracking-[0.01em] text-slash-paper md:text-7xl lg:text-[5.5rem] [font-family:var(--font-slash-display)]">
-                One sign-in. Every app. Access only where it&apos;s granted.
-              </h1>
-              <p className="animate-fade-up max-w-md text-base leading-relaxed text-slash-bone">
-                Keycloak owns who you are. This portal decides what you can reach —
-                by role, not by guesswork. Every grant and every sign-in lands in
-                one audit trail.
-              </p>
-              <div className="animate-fade-up flex flex-col gap-2 sm:flex-row sm:items-center">
-                <Link
-                  href="/sign-in"
-                  className={cn(
-                    "rounded-full bg-slash-paper px-6 py-3 text-sm font-medium text-black transition-transform duration-200 hover:scale-[1.03] hover:opacity-90",
-                    focusRing
-                  )}
-                >
-                  Sign in
-                </Link>
-                <span className="text-xs text-slash-fog">
-                  Redirects to Keycloak — this app never sees your password.
-                </span>
-              </div>
-            </div>
-
-            <div className="animate-scale-in flex flex-col gap-4">
-              <div
-                aria-hidden="true"
-                className="scan-once relative overflow-hidden rounded-[10px] border border-slash-copper/15 bg-slash-onyx p-6"
-              >
-                <div className="mb-5 flex items-center justify-between">
-                  <span className="flex items-center font-mono text-[10px] tracking-[0.15em] text-slash-fog uppercase">
-                    <LiveDot />
-                    Access matrix
-                  </span>
-                  <span
-                    className="h-1.5 w-10 rounded-full"
-                    style={{ backgroundImage: "var(--gradient-slash-gilded)" }}
-                  />
-                </div>
-                <div className="grid grid-cols-[auto_repeat(4,1fr)] items-center gap-1.5">
-                  <span />
-                  {MATRIX_APPS.map((app) => (
-                    <span
-                      key={app}
-                      className="truncate text-center font-mono text-[10px] tracking-tight text-slash-fog uppercase"
-                    >
-                      {app}
-                    </span>
-                  ))}
-                  {MATRIX_ROLES.flatMap((role, r) => [
-                    <span
-                      key={`role-${role}`}
-                      className="pr-2 text-right font-mono text-[10px] tracking-tight text-slash-fog uppercase"
-                    >
-                      {role}
-                    </span>,
-                    ...MATRIX_APPS.map((app, c) => {
-                      const granted = MATRIX_GRANTS[r][c];
-                      const delay = (r * MATRIX_APPS.length + c) * 90;
-                      return (
-                        <span
-                          key={`${role}-${app}`}
-                          style={{
-                            animationDelay: `${delay}ms`,
-                            ...(granted
-                              ? { backgroundImage: "var(--gradient-slash-gilded)" }
-                              : {}),
-                          }}
-                          className={cn(
-                            "matrix-cell flex size-8 items-center justify-center rounded-md md:size-9",
-                            granted
-                              ? "text-black"
-                              : "border border-slash-graphite bg-slash-carbon/40"
-                          )}
-                        >
-                          {granted && <Check className="size-3.5" strokeWidth={2.5} />}
-                        </span>
-                      );
-                    }),
-                  ])}
-                </div>
-              </div>
-
-              <div
-                aria-hidden="true"
-                className="rounded-[10px] border border-slash-graphite bg-slash-onyx p-6"
-              >
-                <div className="mb-4 flex items-center gap-2">
-                  <Activity className="size-3.5 text-slash-fog" />
-                  <span className="font-mono text-[10px] tracking-[0.15em] text-slash-fog uppercase">
-                    Example activity
-                  </span>
-                </div>
-                <ul className="stagger flex flex-col gap-3">
-                  {ACTIVITY_FEED.map((item) => (
-                    <li
-                      key={`${item.actor}-${item.action}`}
-                      className="animate-fade-in flex items-center justify-between border-b border-slash-graphite pb-3 text-sm last:border-0 last:pb-0"
-                    >
-                      <span className="text-slash-silver">{item.actor}</span>
-                      <span className="text-slash-fog">{item.action}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="border-t border-slash-graphite">
+        <section id="how-it-works" className="border-t border-slash-graphite">
           <div className="mx-auto max-w-[1216px] px-6 py-16 md:px-10 md:py-24">
             <span className="font-mono text-xs tracking-[0.2em] text-slash-copper uppercase">
               How it works
