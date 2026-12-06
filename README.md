@@ -11,13 +11,36 @@ Enterprise IAM demo (MCA Semester 3 project): single-sign-on across two apps via
 
 **Stack**: Next.js 16 (App Router) + TypeScript, Tailwind CSS + shadcn/ui, PostgreSQL + Prisma, Keycloak + Auth.js (NextAuth).
 
+## What it demonstrates
+
+- **Single sign-on.** Two separate Next.js apps share one Keycloak session. Sign in once, open the second app with no prompt.
+- **Role-based access.** The account type (SuperAdmin, Admin, Employee) decides what someone can manage. An Employee's Role decides which apps they can reach, through the Access Matrix.
+- **Live revocation.** Untick a Role's access to an app and the other app locks that user out on the next request. No logout and no waiting for a token to expire. Disabling or deleting a user takes effect the same way.
+- **MFA for privileged accounts.** SuperAdmins and Admins must use a TOTP authenticator app. Employees can opt in.
+- **Audit trail.** Every change is written in the same database transaction as the change itself, with a searchable log and a CSV export that neutralises spreadsheet formulas.
+- **Service-to-service auth.** The finance app asks the portal for access decisions using its own Keycloak service-account token. There is no shared secret and no self-reported URL.
+
+```mermaid
+flowchart LR
+    U[User] -->|sign in| P[Portal :3000]
+    U -->|same session| F[Finance app :3001]
+    P <-->|OIDC| K[(Keycloak :8080)]
+    F <-->|OIDC| K
+    F -->|"/api/authz/check<br/>service-account token"| P
+    P -->|verify token| K
+    P --> D[(PostgreSQL)]
+```
+
+Walk through it step by step in [`docs/demo-script.md`](docs/demo-script.md). Build history and phase status are in [`docs/rebuild-plan.md`](docs/rebuild-plan.md).
 ## Structure
 
 - `apps/portal` — main app: SuperAdmin/Admin/Employee dashboards, all RBAC management (Applications, Roles, Users, Access Matrix, Audit Log).
-- `apps/finance-app` — stub app that exists solely to prove SSO (one page: "Logged in as [name] via SSO").
+- `apps/finance-app` — second app that proves SSO and enforces access: every request is checked live against the portal's policy endpoint (`/api/authz/check`) using its own Keycloak service-account token.
 - `keycloak/realm-export.json` — realm config (`iam-portal`), auto-imported by Docker Compose.
 - `docs/planning-notes.md` — locked design decisions, data model, and the full build history (every real bug hit and how it was fixed).
 - `docs/plan.md` — forward-looking task list: what's left for Sem3, optional Sem3 polish, Sem4 backlog.
+- `docs/rebuild-plan.md` — phase-by-phase status of the security rebuild (what is done and verified).
+- `docs/demo-script.md` — the click-through for showing the project.
 
 ## Setup
 
@@ -80,7 +103,7 @@ A fresh database means every screen is an empty state, which demos badly. This f
 
 Also idempotent: re-running skips everything that already exists rather than duplicating it.
 
-**4. Set up finance-app** (no database, no Prisma — it only proves SSO):
+**4. Set up finance-app** (no database, no Prisma). Its `AUTH_KEYCLOAK_ID`/`AUTH_KEYCLOAK_SECRET` double as the credentials for its service-account token, so the realm sync in step 3 must have run. Set `PORTAL_URL` if the portal is not on `http://localhost:3000`:
 
 ```bash
 cd apps/finance-app
