@@ -1,6 +1,8 @@
 "use client";
 
+import { apiRequest } from "@/lib/api-client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowUpCircle, KeyRound, MoreHorizontal, Power, UserCog, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -61,6 +63,7 @@ type TempCredentials = { email: string; password: string; reason: "created" | "r
 type PendingAction = { type: "delete" | "disable" | "promote"; user: UserWithRole };
 
 export function UsersManager({ initialUsers, targetUserType, roles = [] }: UsersManagerProps) {
+  const router = useRouter();
   const [users, setUsers] = useState(initialUsers);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -106,6 +109,10 @@ export function UsersManager({ initialUsers, targetUserType, roles = [] }: Users
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (targetUserType === "EMPLOYEE" && !form.roleId) {
+      toast.error("Select a role for this employee");
+      return;
+    }
     setSubmitting(true);
     try {
       const body =
@@ -113,17 +120,16 @@ export function UsersManager({ initialUsers, targetUserType, roles = [] }: Users
           ? { name: form.name, email: form.email, roleId: form.roleId }
           : { name: form.name, email: form.email };
 
-      const res = await fetch(editingId ? `/api/users/${editingId}` : "/api/users", {
+      const result = await apiRequest<UserWithRole & { tempPassword: string }>(editingId ? `/api/users/${editingId}` : "/api/users", {
         method: editingId ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        json: body,
       });
-      const data = await res.json();
 
-      if (!res.ok) {
-        toast.error(data.error ?? "Something went wrong");
+      if (!result.ok) {
+        toast.error(result.error);
         return;
       }
+      const data = result.data;
 
       if (editingId) {
         setUsers((prev) => prev.map((u) => (u.id === editingId ? data : u)));
@@ -134,19 +140,23 @@ export function UsersManager({ initialUsers, targetUserType, roles = [] }: Users
         setTempCredentials({ email: user.email, password: tempPassword, reason: "created" });
       }
       setDialogOpen(false);
+      router.refresh();
     } finally {
       setSubmitting(false);
     }
   }
 
   async function handleResetPassword(user: UserWithRole) {
-    const res = await fetch(`/api/users/${user.id}/reset-password`, { method: "POST" });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      toast.error(data.error ?? "Failed to reset password");
+    const result = await apiRequest<{ tempPassword: string }>(
+      `/api/users/${user.id}/reset-password`,
+      { method: "POST" },
+      "Failed to reset password"
+    );
+    if (!result.ok) {
+      toast.error(result.error);
       return;
     }
-    setTempCredentials({ email: user.email, password: data.tempPassword, reason: "reset" });
+    setTempCredentials({ email: user.email, password: result.data.tempPassword, reason: "reset" });
   }
 
   // Shared by both directions: enabling fires this straight from the
@@ -154,18 +164,19 @@ export function UsersManager({ initialUsers, targetUserType, roles = [] }: Users
   // why it resolves on success and throws on failure (that's how
   // ConfirmDialog knows whether to close).
   async function performStatusChange(user: UserWithRole, status: "ACTIVE" | "DISABLED") {
-    const res = await fetch(`/api/users/${user.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      toast.error(data.error ?? "Failed to update status");
-      throw new Error(data.error ?? "Failed to update status");
+    const result = await apiRequest<UserWithRole>(
+      `/api/users/${user.id}`,
+      { method: "PATCH", json: { status } },
+      "Failed to update status"
+    );
+    if (!result.ok) {
+      toast.error(result.error);
+      throw new Error(result.error);
     }
+    const data = result.data;
     setUsers((prev) => prev.map((u) => (u.id === user.id ? data : u)));
     toast.success(status === "ACTIVE" ? `${label} enabled` : `${label} disabled`);
+    router.refresh();
   }
 
   function handleEnable(user: UserWithRole) {
@@ -175,20 +186,20 @@ export function UsersManager({ initialUsers, targetUserType, roles = [] }: Users
   }
 
   async function performPromote(user: UserWithRole) {
-    const res = await fetch(`/api/users/${user.id}/user-type`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userType: "SUPERADMIN" }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      toast.error(data.error ?? "Failed to promote");
-      throw new Error(data.error ?? "Failed to promote");
+    const result = await apiRequest(
+      `/api/users/${user.id}/user-type`,
+      { method: "PATCH", json: { userType: "SUPERADMIN" } },
+      "Failed to promote"
+    );
+    if (!result.ok) {
+      toast.error(result.error);
+      throw new Error(result.error);
     }
     // A promoted Admin is a SuperAdmin now — it no longer belongs in this
     // (Admins-only) list, so it's removed rather than updated in place.
     setUsers((prev) => prev.filter((u) => u.id !== user.id));
     toast.success(`${user.name} promoted to SuperAdmin`);
+    router.refresh();
   }
 
   function requestConfirm(type: PendingAction["type"], user: UserWithRole) {
@@ -209,16 +220,16 @@ export function UsersManager({ initialUsers, targetUserType, roles = [] }: Users
       return;
     }
 
-    const res = await fetch(`/api/users/${user.id}`, { method: "DELETE" });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      toast.error(data.error ?? "Failed to delete");
+    const result = await apiRequest(`/api/users/${user.id}`, { method: "DELETE" }, "Failed to delete");
+    if (!result.ok) {
+      toast.error(result.error);
       // Rejecting is how ConfirmDialog knows to stay open; the toast above
       // already carries the reason.
-      throw new Error(data.error ?? "Failed to delete");
+      throw new Error(result.error);
     }
     setUsers((prev) => prev.filter((u) => u.id !== user.id));
     toast.success(`${label} deleted`);
+    router.refresh();
   }
 
   const confirmCopy = (() => {
@@ -384,6 +395,7 @@ export function UsersManager({ initialUsers, targetUserType, roles = [] }: Users
                 <div className="grid gap-2">
                   <Label htmlFor="user-role">Role</Label>
                   <Select
+                    required
                     value={form.roleId}
                     onValueChange={(value) => setForm((f) => ({ ...f, roleId: value ?? "" }))}
                   >

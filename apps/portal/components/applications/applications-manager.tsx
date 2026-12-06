@@ -1,6 +1,8 @@
 "use client";
 
+import { apiRequest } from "@/lib/api-client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AppWindow, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -43,6 +45,7 @@ type FormState = { name: string; url: string; description: string };
 const EMPTY_FORM: FormState = { name: "", url: "", description: "" };
 
 export function ApplicationsManager({ initialApplications }: ApplicationsManagerProps) {
+  const router = useRouter();
   const [applications, setApplications] = useState(initialApplications);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -70,20 +73,16 @@ export function ApplicationsManager({ initialApplications }: ApplicationsManager
     e.preventDefault();
     setSubmitting(true);
     try {
-      const res = await fetch(
+      const result = await apiRequest<Application>(
         editingId ? `/api/applications/${editingId}` : "/api/applications",
-        {
-          method: editingId ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(form),
-        }
+        { method: editingId ? "PATCH" : "POST", json: form }
       );
-      const data = await res.json();
 
-      if (!res.ok) {
-        toast.error(data.error ?? "Something went wrong");
+      if (!result.ok) {
+        toast.error(result.error);
         return;
       }
+      const data = result.data;
 
       if (editingId) {
         setApplications((prev) => prev.map((a) => (a.id === editingId ? data : a)));
@@ -93,6 +92,7 @@ export function ApplicationsManager({ initialApplications }: ApplicationsManager
         toast.success("Application created");
       }
       setDialogOpen(false);
+      router.refresh();
     } finally {
       setSubmitting(false);
     }
@@ -107,16 +107,16 @@ export function ApplicationsManager({ initialApplications }: ApplicationsManager
     if (!deleteTarget) return;
     const app = deleteTarget;
 
-    const res = await fetch(`/api/applications/${app.id}`, { method: "DELETE" });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      toast.error(data.error ?? "Failed to delete");
+    const result = await apiRequest(`/api/applications/${app.id}`, { method: "DELETE" }, "Failed to delete");
+    if (!result.ok) {
+      toast.error(result.error);
       // Rejecting is how ConfirmDialog knows to stay open; the toast above
       // already carries the reason.
-      throw new Error(data.error ?? "Failed to delete");
+      throw new Error(result.error);
     }
     setApplications((prev) => prev.filter((a) => a.id !== app.id));
     toast.success("Application deleted");
+    router.refresh();
   }
 
   return (

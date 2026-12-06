@@ -42,7 +42,7 @@ model User {
   // filtered out of every user-management list and treated the same as "no
   // account" everywhere access is checked.
   archivedAt   DateTime?
-  role         Role?      @relation(fields: [roleId], references: [id])
+  role         Role?      @relation(fields: [roleId], references: [id], onDelete: Restrict)
   roleId       String?
   createdBy    User?      @relation("UserCreatedBy", fields: [createdById], references: [id])
   createdById  String?
@@ -80,7 +80,7 @@ model RoleAccess {
   id            String      @id @default(cuid())
   role          Role        @relation(fields: [roleId], references: [id], onDelete: Cascade)
   roleId        String
-  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
   applicationId String
 
   @@unique([roleId, applicationId])

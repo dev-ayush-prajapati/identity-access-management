@@ -646,7 +646,14 @@ Keycloak checkbox, and it only means something once Phase 2 actually lands.
 
 ## Phase 6 — Integrity + UI correctness ⬜
 
-Not started. Change `User.roleId`/`RoleAccess`'s foreign keys from `SET
+Code done (2026-11-30, `feat/ui-correctness`); gate green (`tsc`, lint, 234 tests); live pass pending.
+
+- `lib/api-client.ts` (`apiRequest`) never throws: a network failure or a non-JSON error becomes `ok: false` with a message. The four managers use it, so a failed request now toasts and the access-matrix toggle reverts instead of showing success.
+- `router.refresh()` after every successful mutation in all managers (only Roles had it).
+- `app/error.tsx` and `app/not-found.tsx` added. The Employee role `Select` is `required` and the form also refuses an empty role.
+- FKs: `User.roleId` and `RoleAccess.applicationId` are now `Restrict` (migration `20261130000000_restrict_delete_fks`), matching the 409 the routes already return. Archiving a user now clears their `roleId` (the constraint below), and the migration clears it for users already archived.
+
+**Original scope:** Change `User.roleId`/`RoleAccess`'s foreign keys from `SET
 NULL`/`CASCADE` to match the 409-block behavior `CLAUDE.md` documents (today the
 database silently does the opposite of what the app claims). Fix the missing
 `catch` in every manager's optimistic `fetch` (`access-matrix.tsx`,

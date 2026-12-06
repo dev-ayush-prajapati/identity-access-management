@@ -62,9 +62,9 @@ export async function DELETE(
   if (error) return error;
   const { id } = await params;
 
-  // Archived users keep their roleId (the row survives for audit history) but
-  // can't be seen or reassigned, so counting them would block this forever.
-  // Deleting the role nulls their roleId via the FK's default SetNull.
+  // The FK is Restrict, so the database refuses to delete a role anyone still
+  // holds. Archiving a user clears their roleId (history lives in AuditLog),
+  // so only live holders can block this.
   const usersWithRole = await prisma.user.count({ where: { roleId: id, archivedAt: null } });
   if (usersWithRole > 0) {
     return NextResponse.json(
