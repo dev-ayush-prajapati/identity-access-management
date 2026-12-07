@@ -56,7 +56,7 @@ function PlateFace({ index, granted }: { index: number; granted: boolean }) {
               key={cell}
               className={cn(
                 "size-4 rounded-[4px] border transition-colors duration-500",
-                on ? "border-slash-copper/60 bg-slash-copper/70" : "border-slash-slate bg-slash-graphite/60"
+                on ? "border-slash-copper bg-slash-copper/80" : "border-slash-graphite bg-slash-onyx"
               )}
             />
           );
@@ -111,11 +111,11 @@ function AccessStack({ granted, active, open }: { granted: boolean; active: numb
             <motion.div
               key={layer.title}
               className={cn(
-                "absolute inset-0 flex items-center justify-center rounded-[1.1rem] border transition-[background-color,border-color,box-shadow] duration-500",
+                "absolute inset-0 flex items-center justify-center rounded-xl border transition-[background-color,border-color] duration-500",
                 live
-                  ? "border-slash-copper/50 bg-gradient-to-br from-slash-carbon to-slash-copper/20"
-                  : "border-slash-graphite bg-slash-carbon/70",
-                lit && "shadow-[0_0_44px_-6px_rgba(204,145,102,0.6)]"
+                  ? "border-slash-smoke bg-slash-carbon"
+                  : "border-slash-graphite bg-slash-onyx",
+                lit && "border-slash-copper"
               )}
               style={{ transitionDelay: `${reduce ? 0 : delay}ms` }}
               animate={{ z: open ? index * 52 : index * 14 }}
@@ -143,21 +143,15 @@ export function AccessHero() {
 
   return (
     <section className="relative overflow-hidden" aria-labelledby="hero-title">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-        <div
-          className="absolute top-[-12rem] left-1/2 h-[36rem] w-[60rem] -translate-x-1/2 rounded-full opacity-20 blur-[120px]"
-          style={{ backgroundImage: "var(--gradient-slash-gilded)" }}
-        />
-      </div>
 
-      <div className="mx-auto grid max-w-[1216px] gap-12 px-6 py-16 md:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center lg:py-24">
+      <div className="mx-auto grid w-full max-w-screen-2xl gap-8 px-6 pt-4 pb-10 md:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center lg:px-16 lg:pt-4 lg:pb-14">
         <div className="stagger flex flex-col gap-6">
           <span className="animate-fade-up font-mono text-xs tracking-[0.2em] text-slash-copper uppercase">
             Identity &amp; Access Management
           </span>
           <h1
             id="hero-title"
-            className="animate-fade-up text-5xl leading-[1] font-semibold tracking-[0.01em] text-slash-paper md:text-6xl lg:text-[4.75rem] [font-family:var(--font-slash-display)]"
+            className="animate-fade-up text-5xl leading-[1.05] font-semibold tracking-tight text-slash-paper md:text-6xl lg:text-[4.75rem]"
           >
             Sign in once. Every access, <span className="text-slash-copper">decided live.</span>
           </h1>
@@ -170,7 +164,7 @@ export function AccessHero() {
             <Link
               href="/sign-in"
               className={cn(
-                "rounded-full bg-slash-paper px-6 py-3 text-center text-sm font-medium text-black transition-transform duration-200 hover:scale-[1.03] hover:opacity-90",
+                "rounded-md bg-slash-copper px-6 py-3 text-center text-sm font-medium text-slash-obsidian transition-opacity duration-200 hover:opacity-90 active:scale-[0.98]",
                 focusRing
               )}
             >
@@ -179,7 +173,7 @@ export function AccessHero() {
             <a
               href="#how-it-works"
               className={cn(
-                "rounded-full border border-slash-paper/40 px-6 py-3 text-center text-sm font-medium text-slash-paper transition-colors hover:bg-slash-paper/10",
+                "rounded-md border border-slash-graphite px-6 py-3 text-center text-sm font-medium text-slash-paper transition-colors hover:bg-slash-onyx",
                 focusRing
               )}
             >
@@ -211,8 +205,8 @@ export function AccessHero() {
                   onPointerEnter={() => setActive(index)}
                   onPointerLeave={() => setActive(null)}
                   className={cn(
-                    "flex items-baseline gap-3 rounded-lg border px-3 py-2 transition-colors duration-300",
-                    active === index ? "border-slash-copper/40 bg-slash-carbon" : "border-transparent"
+                    "flex items-baseline gap-3 rounded-md border px-3 py-2 transition-colors duration-300",
+                    active === index ? "border-slash-smoke bg-slash-carbon" : "border-transparent"
                   )}
                 >
                   <span className="font-mono text-xs text-slash-fog">0{index + 1}</span>
@@ -225,7 +219,7 @@ export function AccessHero() {
             })}
           </ol>
 
-          <div className="flex items-center justify-between gap-4 rounded-[10px] border border-slash-graphite bg-slash-onyx p-4">
+          <div className="flex items-center justify-between gap-4 rounded-lg border border-slash-graphite bg-slash-carbon p-4">
             <div className="min-w-0">
               <p className="font-mono text-[10px] tracking-[0.15em] text-slash-fog uppercase">
                 Employee, Finance App
@@ -258,13 +252,13 @@ export function AccessHero() {
               onClick={() => setGranted((value) => !value)}
               className={cn(
                 "relative h-7 w-12 shrink-0 rounded-full border transition-colors duration-300",
-                granted ? "border-slash-copper bg-slash-copper/30" : "border-slash-slate bg-slash-graphite",
+                granted ? "border-slash-copper bg-slash-copper" : "border-slash-graphite bg-slash-slate",
                 focusRing
               )}
             >
               <span
                 className={cn(
-                  "absolute top-1/2 left-[3px] size-5 -translate-y-1/2 rounded-full bg-slash-paper transition-transform duration-300",
+                  "absolute top-1/2 left-[3px] size-5 -translate-y-1/2 rounded-full bg-slash-obsidian transition-transform duration-300",
                   granted && "translate-x-5"
                 )}
               />
