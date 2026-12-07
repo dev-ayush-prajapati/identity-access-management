@@ -35,7 +35,7 @@ export function SidebarNav({ items }: SidebarNavProps) {
             className={cn(
               "relative flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors duration-200 ease-out",
               isActive
-                ? "bg-accent font-medium text-accent-foreground"
+                ? "bg-accent font-medium text-foreground"
                 : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
             )}
           >
@@ -45,7 +45,7 @@ export function SidebarNav({ items }: SidebarNavProps) {
               // between items rather than as "you are here".
               <span
                 aria-hidden
-                className="animate-fade-in absolute top-1/2 -left-1.5 hidden h-5 w-1 -translate-y-1/2 rounded-full bg-foreground md:block"
+                className="animate-fade-in absolute top-1/2 -left-1.5 hidden h-5 w-1 -translate-y-1/2 rounded-full bg-primary md:block"
               />
             )}
             <Icon className="size-4 shrink-0" />

@@ -4,9 +4,8 @@ import { apiRequest } from "@/lib/api-client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { MoreHorizontal, Shield } from "lucide-react";
+import { MoreHorizontal, Plus, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import GradientButton from "@/components/kokonutui/gradient-button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/common/empty-state";
 import { Input } from "@/components/ui/input";
@@ -117,7 +116,10 @@ export function RolesManager({ initialRoles }: RolesManagerProps) {
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <GradientButton type="button" label="Add Role" variant="purple" onClick={openCreateDialog} />
+        <Button type="button" size="lg" onClick={openCreateDialog}>
+            <Plus aria-hidden />
+            Add Role
+          </Button>
       </div>
 
       {roles.length === 0 ? (
