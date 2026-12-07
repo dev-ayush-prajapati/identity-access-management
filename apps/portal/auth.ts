@@ -24,6 +24,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     // unchanged.
     async jwt({ token, profile, account }) {
       if (profile?.sub) {
+        token.keycloakId = profile.sub;
         const user = await prisma.user.findUnique({
           where: { keycloakId: profile.sub },
         });

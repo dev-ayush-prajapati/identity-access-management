@@ -37,7 +37,7 @@ export async function AppShell({ zoneLabel, nav, children }: AppShellProps) {
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <aside className="border-b bg-sidebar md:flex md:w-60 md:shrink-0 md:flex-col md:border-r md:border-b-0">
+      <aside className="border-b bg-sidebar md:sticky md:top-0 md:flex md:h-screen md:w-60 md:shrink-0 md:flex-col md:self-start md:overflow-y-auto md:border-r md:border-b-0">
         <div className="flex items-center justify-between gap-2 px-4 py-4">
           <Link href="/" className="flex items-center gap-2 font-semibold">
             <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">

@@ -228,3 +228,23 @@ export async function deleteKeycloakUser(keycloakId: string): Promise<void> {
     throw new Error("Failed to delete Keycloak account");
   }
 }
+
+// Ends every Keycloak SSO session this user has. Used by sign-out so the
+// session dies on the server instead of depending on the browser visiting
+// Keycloak's logout page (which shows a confirm screen, or an error page when
+// the id_token_hint is rejected). Any failure, including 404 for an unknown
+// id, throws so the caller falls back to the browser logout instead of
+// assuming the session ended.
+export async function logoutKeycloakUser(keycloakId: string): Promise<void> {
+  const { baseUrl, realm, token } = await adminSession();
+
+  const res = await fetch(`${baseUrl}/admin/realms/${realm}/users/${keycloakId}/logout`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!res.ok) {
+    console.error(`Keycloak user logout failed: ${res.status} ${await res.text()}`);
+    throw new Error("Failed to end the Keycloak session");
+  }
+}

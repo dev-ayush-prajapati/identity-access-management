@@ -17,6 +17,9 @@ declare module "next-auth/jwt" {
     userType?: UserType;
     roleId?: string | null;
     idToken?: string;
+    // Keycloak user id (the OIDC `sub`). Auth.js's own token.sub is not
+    // guaranteed to be this, so sign-out reads this field instead.
+    keycloakId?: string;
     authTime?: number;
   }
 }

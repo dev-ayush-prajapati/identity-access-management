@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronLeftIcon, KeyRound } from "lucide-react";
+import { signIn } from "@/auth";
 import { ZONE_HOME, decidePageAccess, getLiveUser } from "@/lib/page-auth";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -10,7 +11,7 @@ const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slash-copper focus-visible:ring-offset-2 focus-visible:ring-offset-slash-obsidian";
 
 // Branded stop between the landing page and Keycloak's hosted login. The only
-// functional control is the one link to /api/auth/signin - this app has no
+// functional control is the one form that starts the Keycloak sign-in - this app has no
 // local credentials form and no other identity providers configured, so
 // there's nothing else real to put here (see docs/planning-notes.md §3:
 // "single Keycloak-hosted login page, same for everyone").
@@ -87,19 +88,25 @@ export default async function SignInPage({
           </div>
 
           <div className="space-y-2">
-            <Link
-              href={
-                safeCallback
-                  ? `/api/auth/signin?callbackUrl=${encodeURIComponent(safeCallback)}`
-                  : "/api/auth/signin"
-              }
-              className={cn(
-                "flex w-full items-center justify-center rounded-md bg-slash-copper px-6 py-3 text-sm font-medium text-slash-obsidian transition-opacity duration-200 hover:opacity-90 active:scale-[0.98]",
-                focusRing
-              )}
+            <form
+              action={async () => {
+                "use server";
+                // Straight to Keycloak. Linking to /api/auth/signin instead
+                // shows Auth.js's own provider picker first, which is one
+                // screen too many for a single provider.
+                await signIn("keycloak", { redirectTo: safeCallback ?? "/" });
+              }}
             >
-              Continue to Keycloak
-            </Link>
+              <button
+                type="submit"
+                className={cn(
+                  "flex w-full items-center justify-center rounded-md bg-slash-copper px-6 py-3 text-sm font-medium text-slash-obsidian transition-opacity duration-200 hover:opacity-90 active:scale-[0.98]",
+                  focusRing
+                )}
+              >
+                Continue to Keycloak
+              </button>
+            </form>
             <p className="text-slash-fog text-center text-xs">
               Redirects to Keycloak — this app never sees your password.
             </p>
