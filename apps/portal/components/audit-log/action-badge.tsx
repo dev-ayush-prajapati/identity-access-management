@@ -29,9 +29,9 @@ const TONES: Record<
   ActionTone,
   { icon: LucideIcon; variant: "secondary" | "destructive" | "outline"; className?: string }
 > = {
-  // No green anywhere: the palette is monochrome, so "something was added"
-  // is carried by the check mark and a slightly heavier fill, not by hue.
-  positive: { icon: Check, variant: "secondary", className: "bg-foreground/10 text-foreground" },
+  // "Something was added" uses the accent tint plus a check mark, so it does
+  // not depend on hue alone.
+  positive: { icon: Check, variant: "secondary", className: "bg-primary/10 text-primary" },
   destructive: { icon: X, variant: "destructive" },
   neutral: { icon: Activity, variant: "outline" },
 };

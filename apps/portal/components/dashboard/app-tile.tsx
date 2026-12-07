@@ -29,9 +29,9 @@ export function AppTile({ name, description, url, safe, className }: AppTileProp
   const card = (
     <Card
       className={cn(
-        "h-full transition-all duration-200",
+        "h-full transition-colors duration-200",
         safe
-          ? "group-hover:-translate-y-0.5 group-hover:shadow-md group-hover:ring-foreground/25"
+          ? "group-hover:ring-primary/40"
           : "opacity-60",
         !safe && className
       )}
@@ -40,7 +40,7 @@ export function AppTile({ name, description, url, safe, className }: AppTileProp
         <div
           className={cn(
             "flex size-11 shrink-0 items-center justify-center rounded-lg bg-muted font-mono text-sm font-medium text-muted-foreground transition-colors duration-200",
-            safe && "group-hover:bg-foreground group-hover:text-background"
+            safe && "group-hover:bg-primary group-hover:text-primary-foreground"
           )}
           aria-hidden
         >

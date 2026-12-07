@@ -4,10 +4,9 @@ import { apiRequest } from "@/lib/api-client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowUpCircle, KeyRound, MoreHorizontal, Power, UserCog, Users } from "lucide-react";
+import { ArrowUpCircle, KeyRound, MoreHorizontal, Plus, Power, UserCog, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import GradientButton from "@/components/kokonutui/gradient-button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/common/empty-state";
 import { Input } from "@/components/ui/input";
@@ -265,12 +264,10 @@ export function UsersManager({ initialUsers, targetUserType, roles = [] }: Users
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <GradientButton
-          type="button"
-          label={`Add ${label}`}
-          variant="orange"
-          onClick={openCreateDialog}
-        />
+        <Button type="button" size="lg" onClick={openCreateDialog}>
+            <Plus aria-hidden />
+            {`Add ${label}`}
+          </Button>
       </div>
 
       {users.length === 0 ? (

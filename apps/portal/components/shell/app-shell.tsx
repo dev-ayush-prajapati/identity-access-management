@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { UserRound } from "lucide-react";
+import { ShieldCheck, UserRound } from "lucide-react";
 import { getLiveUser } from "@/lib/page-auth";
 import { Badge } from "@/components/ui/badge";
 import { SignOutForm } from "@/components/auth/sign-out-form";
@@ -37,9 +37,12 @@ export async function AppShell({ zoneLabel, nav, children }: AppShellProps) {
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <aside className="border-b md:flex md:w-60 md:shrink-0 md:flex-col md:border-r md:border-b-0">
+      <aside className="border-b bg-sidebar md:flex md:w-60 md:shrink-0 md:flex-col md:border-r md:border-b-0">
         <div className="flex items-center justify-between gap-2 px-4 py-4">
-          <Link href="/" className="font-semibold">
+          <Link href="/" className="flex items-center gap-2 font-semibold">
+            <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <ShieldCheck className="size-4" strokeWidth={1.75} aria-hidden />
+            </span>
             IAM Portal
           </Link>
           <Badge variant="secondary">{zoneLabel}</Badge>
@@ -59,10 +62,8 @@ export async function AppShell({ zoneLabel, nav, children }: AppShellProps) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Sticky so the palette trigger and account controls stay reachable
-            down a long audit log; the translucent background keeps the page
-            visibly scrolling underneath instead of hiding behind a solid bar. */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b bg-background/85 px-6 py-3 backdrop-blur supports-backdrop-filter:bg-background/65">
+        {/* Sticky so the palette trigger and account controls stay reachable down a long audit log. */}
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b bg-background px-6 py-3">
           <div className="min-w-0">
             {user && (
               <p className="truncate text-sm">

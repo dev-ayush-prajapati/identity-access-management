@@ -74,7 +74,7 @@ export function StatCard({
         className
       )}
     >
-      <Card className="h-full transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md group-hover:ring-foreground/25">
+      <Card className="h-full transition-colors duration-200 group-hover:ring-foreground/25">
         {body}
       </Card>
     </Link>

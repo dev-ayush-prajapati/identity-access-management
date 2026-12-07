@@ -228,7 +228,8 @@ export function EmployeeGrowthChart({ data, className }: EmployeeGrowthChartProp
               <Area
                 dataKey="count"
                 type="monotone"
-                fill="url(#fillGrowth)"
+                fill="var(--color-count)"
+                fillOpacity={0.12}
                 stroke="var(--color-count)"
                 strokeWidth={2}
                 isAnimationActive
