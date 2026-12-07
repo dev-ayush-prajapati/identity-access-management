@@ -1,5 +1,6 @@
 "use client";
 
+import { ThemeToggle } from "@/components/theme-toggle";
 import Link from "next/link";
 import { useEffect } from "react";
 
@@ -18,7 +19,8 @@ export default function Error({
   }, [error]);
 
   return (
-    <main className="bg-slash-obsidian text-slash-bone flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+    <main className="bg-slash-obsidian text-slash-bone relative flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+      <div className="absolute top-4 right-4"><ThemeToggle /></div>
       <h1 className="text-slash-paper text-2xl font-semibold tracking-tight">
         Something went wrong
       </h1>
@@ -32,13 +34,13 @@ export default function Error({
         <button
           type="button"
           onClick={reset}
-          className="bg-slash-paper rounded-full px-6 py-2.5 text-sm font-medium text-black transition-opacity hover:opacity-90"
+          className="bg-slash-copper rounded-md px-6 py-2.5 text-sm font-medium text-slash-obsidian transition-opacity hover:opacity-90"
         >
           Try again
         </button>
         <Link
           href="/"
-          className="border-slash-paper/60 text-slash-paper hover:bg-slash-paper/10 rounded-full border px-6 py-2.5 text-sm font-medium transition-colors"
+          className="border-slash-paper/60 text-slash-paper hover:bg-slash-paper/10 rounded-md border px-6 py-2.5 text-sm font-medium transition-colors"
         >
           Home
         </Link>

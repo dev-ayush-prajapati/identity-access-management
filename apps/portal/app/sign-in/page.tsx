@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ChevronLeftIcon, KeyRound } from "lucide-react";
 import { ZONE_HOME, decidePageAccess, getLiveUser } from "@/lib/page-auth";
 import { cn } from "@/lib/utils";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { FloatingPaths } from "@/components/auth/floating-paths";
 
 const focusRing =
@@ -44,10 +45,9 @@ export default async function SignInPage({
 
   return (
     <main className="bg-slash-obsidian text-slash-bone grid min-h-screen lg:grid-cols-2">
-      <div className="border-slash-graphite relative hidden flex-col justify-between overflow-hidden border-r p-10 lg:flex">
+      <div className="border-slash-graphite bg-slash-onyx relative hidden flex-col justify-between overflow-hidden border-r p-10 lg:flex">
         <FloatingPaths position={1} />
         <FloatingPaths position={-1} />
-        <div className="from-slash-obsidian pointer-events-none absolute inset-0 bg-gradient-to-t to-transparent" />
         <div className="relative z-10 flex items-center gap-2">
           <KeyRound className="text-slash-copper size-6" />
           <span className="text-slash-paper text-xl font-semibold">IAM Portal</span>
@@ -59,10 +59,11 @@ export default async function SignInPage({
       </div>
 
       <div className="relative flex flex-col justify-center p-6 sm:p-10">
+        <div className="absolute top-4 right-4"><ThemeToggle /></div>
         <Link
           href="/"
           className={cn(
-            "text-slash-fog hover:text-slash-paper absolute top-7 left-6 inline-flex items-center gap-1.5 rounded-full text-sm transition-colors",
+            "text-slash-fog hover:text-slash-paper absolute top-7 left-6 inline-flex items-center gap-1.5 rounded-md text-sm transition-colors",
             focusRing
           )}
         >
@@ -93,7 +94,7 @@ export default async function SignInPage({
                   : "/api/auth/signin"
               }
               className={cn(
-                "flex w-full items-center justify-center rounded-full bg-slash-paper px-6 py-3 text-sm font-medium text-black transition-transform duration-200 hover:scale-[1.02] hover:opacity-90",
+                "flex w-full items-center justify-center rounded-md bg-slash-copper px-6 py-3 text-sm font-medium text-slash-obsidian transition-opacity duration-200 hover:opacity-90 active:scale-[0.98]",
                 focusRing
               )}
             >

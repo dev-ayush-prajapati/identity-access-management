@@ -7,7 +7,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
+  --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -48,109 +48,122 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Landing-page-only palette (dark editorial fintech aesthetic, per
-   docs/plan.md's design reference). Namespaced under slash- so it never
-   touches the shared shadcn tokens below - used exclusively by the signed-out
-   state of app/page.tsx. Every other page keeps the theme-adaptive palette. */
-@theme {
-  --color-slash-obsidian: #08080a;
-  --color-slash-onyx: #040406;
-  --color-slash-carbon: #121317;
-  --color-slash-graphite: #1c1d22;
-  --color-slash-slate: #2e3038;
-  --color-slash-smoke: #464853;
-  --color-slash-ash: #5e616e;
-  --color-slash-steel: #777a88;
-  --color-slash-fog: #9194a1;
-  --color-slash-mist: #acafb9;
-  --color-slash-silver: #c7c9d1;
-  --color-slash-bone: #e2e3e9;
-  --color-slash-paper: #ffffff;
-  --color-slash-copper: #cc9166;
+/* Landing / sign-in / error palette: warm monochrome with one muted blue accent.
+   Namespaced under slash- so it never touches the shared shadcn tokens below. */
+@theme inline {
+  --color-slash-obsidian: var(--slash-obsidian);
+  --color-slash-onyx: var(--slash-onyx);
+  --color-slash-carbon: var(--slash-carbon);
+  --color-slash-graphite: var(--slash-graphite);
+  --color-slash-slate: var(--slash-slate);
+  --color-slash-smoke: var(--slash-smoke);
+  --color-slash-ash: var(--slash-ash);
+  --color-slash-steel: var(--slash-steel);
+  --color-slash-fog: var(--slash-fog);
+  --color-slash-mist: var(--slash-mist);
+  --color-slash-silver: var(--slash-silver);
+  --color-slash-bone: var(--slash-bone);
+  --color-slash-paper: var(--slash-paper);
+  --color-slash-copper: var(--slash-copper);
 }
 
 :root {
-  --gradient-slash-gilded: linear-gradient(
-    103deg,
-    rgb(174, 147, 87),
-    rgb(255, 240, 204) 40%,
-    rgb(174, 147, 87) 70%,
-    rgba(189, 157, 79, 0)
-  );
-}
-
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --slash-obsidian: #f5f2eb;
+  --slash-onyx: #efebe2;
+  --slash-carbon: #fbf9f5;
+  --slash-graphite: #ddd7c9;
+  --slash-slate: #cfc8b8;
+  --slash-smoke: #bdb5a2;
+  --slash-ash: #a29a87;
+  --slash-steel: #8d8574;
+  --slash-fog: #6b675d;
+  --slash-mist: #57534a;
+  --slash-silver: #3f3c35;
+  --slash-bone: #2a2824;
+  --slash-paper: #1c1b18;
+  --slash-copper: #1d5c47;
+  --background: #f5f2eb;
+  --foreground: #1c1b18;
+  --card: #fbf9f5;
+  --card-foreground: #1c1b18;
+  --popover: #fbf9f5;
+  --popover-foreground: #1c1b18;
+  --primary: #1d5c47;
+  --primary-foreground: #f5f2eb;
+  --secondary: #ebe7dd;
+  --secondary-foreground: #1c1b18;
+  --muted: #ebe7dd;
+  --muted-foreground: #6b675d;
+  --accent: #ebe7dd;
+  --accent-foreground: #1c1b18;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  /* Data-viz only: the rest of the UI stays the deliberate monochrome
-     palette (see action-badge.tsx), but chart series need to be
-     distinguishable from each other at a glance. Indigo / violet / sky /
-     amber / rose — kept out of --primary/--accent/etc. on purpose. */
-  --chart-1: oklch(0.58 0.21 264);
-  --chart-2: oklch(0.62 0.22 302);
-  --chart-3: oklch(0.72 0.15 224);
-  --chart-4: oklch(0.77 0.16 70);
-  --chart-5: oklch(0.64 0.21 16);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --border: #ddd7c9;
+  --input: #ddd7c9;
+  --ring: #1d5c47;
+  /* Data-viz only: desaturated blue / green / amber / red / grey. */
+  --chart-1: #1d5c47;
+  --chart-2: #b8892b;
+  --chart-3: #1c1b18;
+  --chart-4: #b5533c;
+  --chart-5: #8d8574;
+  --radius: 0.5rem;
+  --sidebar: #efebe2;
+  --sidebar-foreground: #1c1b18;
+  --sidebar-primary: #1d5c47;
+  --sidebar-primary-foreground: #f5f2eb;
+  --sidebar-accent: #e6e1d5;
+  --sidebar-accent-foreground: #1c1b18;
+  --sidebar-border: #ddd7c9;
+  --sidebar-ring: #1d5c47;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --slash-obsidian: #131210;
+  --slash-onyx: #0e0d0b;
+  --slash-carbon: #1b1a17;
+  --slash-graphite: #2e2c27;
+  --slash-slate: #3b3832;
+  --slash-smoke: #524e46;
+  --slash-ash: #6a665c;
+  --slash-steel: #837e72;
+  --slash-fog: #9b968a;
+  --slash-mist: #b4afa3;
+  --slash-silver: #cac5b8;
+  --slash-bone: #e2ded2;
+  --slash-paper: #f3efe4;
+  --slash-copper: #6fcaa4;
+  --background: #131210;
+  --foreground: #ece8dd;
+  --card: #1b1a17;
+  --card-foreground: #ece8dd;
+  --popover: #1b1a17;
+  --popover-foreground: #ece8dd;
+  --primary: #6fcaa4;
+  --primary-foreground: #0f1a15;
+  --secondary: #24231f;
+  --secondary-foreground: #ece8dd;
+  --muted: #24231f;
+  --muted-foreground: #9b968a;
+  --accent: #24231f;
+  --accent-foreground: #ece8dd;
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --border: #2e2c27;
+  --input: #38352f;
+  --ring: #6fcaa4;
   /* Same five hues, lifted a bit for contrast against the dark background. */
-  --chart-1: oklch(0.68 0.19 264);
-  --chart-2: oklch(0.70 0.2 302);
-  --chart-3: oklch(0.78 0.13 224);
-  --chart-4: oklch(0.8 0.15 70);
-  --chart-5: oklch(0.72 0.19 16);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --chart-1: #6fcaa4;
+  --chart-2: #d1a03e;
+  --chart-3: #ece8dd;
+  --chart-4: #d4806a;
+  --chart-5: #837e72;
+  --sidebar: #171613;
+  --sidebar-foreground: #ece8dd;
+  --sidebar-primary: #6fcaa4;
+  --sidebar-primary-foreground: #0f1a15;
+  --sidebar-accent: #24231f;
+  --sidebar-accent-foreground: #ece8dd;
+  --sidebar-border: #2e2c27;
+  --sidebar-ring: #6fcaa4;
 }
 
 @layer base {
@@ -389,4 +402,34 @@
    React state, which matters on a grid that can be roles x applications big. */
 .matrix-grid:has(.matrix-toggle:hover) .matrix-toggle:not(:hover) {
   opacity: 0.5;
+}
+
+/* Scroll reveal (components/common/reveal.tsx). */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal {
+    opacity: 0;
+    transform: translateY(12px);
+    transition:
+      opacity 600ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .reveal[data-shown="true"] {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .marquee-track {
+    animation: marquee 40s linear infinite;
+  }
+  .marquee:hover .marquee-track {
+    animation-play-state: paused;
+  }
 }
