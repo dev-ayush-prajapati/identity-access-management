@@ -23,6 +23,10 @@ const geistMono = localFont({
 export const metadata: Metadata = {
   title: "IAM Portal",
   description: "Identity & Access Management portal",
+  // The portal has its own light and dark themes. This tells the Dark Reader
+  // extension to leave the page alone; otherwise it rewrites inline styles
+  // before React hydrates and every page logs a hydration mismatch.
+  other: { "darkreader-lock": "true" },
 };
 
 export default function RootLayout({
