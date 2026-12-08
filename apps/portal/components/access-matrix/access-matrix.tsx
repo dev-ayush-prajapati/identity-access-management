@@ -177,6 +177,14 @@ export function AccessMatrix({ roles, applications, initialAccess }: AccessMatri
                 return (
                   <TableHead key={app.id} className="h-auto min-w-32 px-3 py-3 text-center align-bottom">
                     <span className="block">{app.name}</span>
+                    {!app.clientId && (
+                      <span
+                        className="mt-1 block text-xs font-normal text-muted-foreground"
+                        title="This application has no Keycloak client id, so it never asks the portal for access decisions. Grants here only control the dashboard tile."
+                      >
+                        Tile only
+                      </span>
+                    )}
                     <span
                       key={columnCount}
                       className="animate-pop mt-1 block font-mono text-xs font-normal tabular-nums text-muted-foreground"

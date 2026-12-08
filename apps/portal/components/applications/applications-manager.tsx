@@ -39,9 +39,9 @@ interface ApplicationsManagerProps {
   initialApplications: Application[];
 }
 
-type FormState = { name: string; url: string; description: string };
+type FormState = { name: string; url: string; description: string; clientId: string };
 
-const EMPTY_FORM: FormState = { name: "", url: "", description: "" };
+const EMPTY_FORM: FormState = { name: "", url: "", description: "", clientId: "" };
 
 export function ApplicationsManager({ initialApplications }: ApplicationsManagerProps) {
   const router = useRouter();
@@ -64,7 +64,12 @@ export function ApplicationsManager({ initialApplications }: ApplicationsManager
 
   function openEditDialog(app: Application) {
     setEditingId(app.id);
-    setForm({ name: app.name, url: app.url, description: app.description ?? "" });
+    setForm({
+      name: app.name,
+      url: app.url,
+      description: app.description ?? "",
+      clientId: app.clientId ?? "",
+    });
     setDialogOpen(true);
   }
 
@@ -141,6 +146,7 @@ export function ApplicationsManager({ initialApplications }: ApplicationsManager
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>URL</TableHead>
+                <TableHead>Client id</TableHead>
                 <TableHead>Description</TableHead>
                 <TableHead className="w-12" />
               </TableRow>
@@ -150,6 +156,18 @@ export function ApplicationsManager({ initialApplications }: ApplicationsManager
                 <TableRow key={app.id} className="animate-fade-in">
                   <TableCell className="font-medium">{app.name}</TableCell>
                   <TableCell className="text-muted-foreground">{app.url}</TableCell>
+                  <TableCell>
+                    {app.clientId ? (
+                      <span className="font-mono text-xs">{app.clientId}</span>
+                    ) : (
+                      <span
+                        className="text-xs text-muted-foreground"
+                        title="No Keycloak client id: the tile links here, but the app cannot ask the portal for access decisions, so grants are not enforced inside it."
+                      >
+                        Not linked
+                      </span>
+                    )}
+                  </TableCell>
                   <TableCell className="text-muted-foreground">
                     {app.description || "—"}
                   </TableCell>
@@ -214,6 +232,21 @@ export function ApplicationsManager({ initialApplications }: ApplicationsManager
                   onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))}
                   required
                 />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="app-client-id">Keycloak client id (optional)</Label>
+                <Input
+                  id="app-client-id"
+                  className="font-mono"
+                  placeholder="finance-app"
+                  value={form.clientId}
+                  onChange={(e) => setForm((f) => ({ ...f, clientId: e.target.value }))}
+                  aria-describedby="app-client-id-hint"
+                />
+                <p id="app-client-id-hint" className="text-xs text-muted-foreground">
+                  The client the app signs in with. Required for the app to check access
+                  with the portal; each client id can belong to one application only.
+                </p>
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="app-description">Description</Label>
